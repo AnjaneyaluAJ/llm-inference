@@ -134,6 +134,16 @@ async def run(a):
                     rec, text = await one_turn(s, replicas[i], a.model, prompt, a.out_len)
                 finally:
                     inflight[i] -= 1
+                rec["echoed_prompt"] = False
+                if len(text) > len(prompt) // 2:
+                    # Seen on vLLM v0.34.0 (Step 4a smoke test): on some turns the stream carries the decoded
+                    # prompt before the output. Timing is unaffected; strip the echo so the conversation stays
+                    # correct, and count it. Anything else this long is recorded as an error.
+                    echo = tok.decode(tok.encode(prompt))
+                    if text.startswith(echo):
+                        text, rec["echoed_prompt"] = text[len(echo):], True
+                    elif rec["error"] is None:
+                        rec["error"] = f"output text of {len(text)} chars for {a.out_len} tokens"
                 rec.update({"session": sid, "turn": t, "synthetic_history": n == 0 and t == start_turn and t > 1,
                             "replica": i, "start": st, "end": now()})
                 recs.append(rec)
@@ -179,13 +189,15 @@ async def run(a):
         "mean_prompt_tokens": sum(pt) / len(pt) if pt else None,
         "client_cached_fraction": (sum(c for c, _ in ct) / sum(p for _, p in ct)) if ct else None,
         "turns_per_replica": [sum(1 for r in ok if r["replica"] == i) for i in range(R)],
+        "echoed_prompt_turns": sum(1 for r in meas if r.get("echoed_prompt")),
     }
     with open(f"{a.out}.turns.jsonl", "w") as f:
         for r in recs:
             f.write(json.dumps(r) + "\n")
     Path(f"{a.out}.json").write_text(json.dumps(summary, indent=1))
     print(json.dumps({k: summary[k] for k in ("turns_per_min", "goodput_turns_per_min_ttft_2s", "ttft_ms",
-                                              "mean_prompt_tokens", "client_cached_fraction", "turns_err", "censored_at_end")}))
+                                              "mean_prompt_tokens", "client_cached_fraction", "turns_err", "censored_at_end",
+                                              "echoed_prompt_turns")}))
 
 
 if __name__ == "__main__":

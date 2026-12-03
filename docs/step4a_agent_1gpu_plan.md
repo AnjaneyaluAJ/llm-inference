@@ -125,3 +125,19 @@ about 9-10 h. In all about 11-12 h, roughly $50-55.
 - Synthetic sessions: random-token content with fixed lengths and pauses.
 - GSM8K has short prompts, so it says little about FP8 KV over 20k-token contexts.
 - Default engine settings; no tuning of memory fraction, chunked prefill or scheduling.
+
+## Smoke test findings (2026-12-03, before the sweep; predictions above unchanged)
+
+- All six (engine, configuration) servers started. FP8 KV ran on both engines; both logged that no KV scales
+  were provided and that they default to 1.0.
+- KV capacity at start-up: vLLM 89,600 tokens (BF16) and 173,056 (FP8); SGLang 76,875 and 153,751.
+- GSM8K (1,319 questions): vLLM 91.13% (BF16 KV) and 90.83% (FP8 KV); SGLang 91.96% and 91.36%. The BF16 KV
+  control is within 0.3 points of Step 3 on both engines.
+- **A vLLM streaming quirk, fixed in the client:** on some turns vLLM v0.34.0 streamed the decoded prompt
+  before the output text (usage still reported 150 output tokens). The client appended it to the
+  conversation, so the next prompt doubled and was rejected for exceeding 32,768 tokens. It reproduced on
+  replay (session s5.0, turn 10, both vLLM configurations). `agentload.py` now strips an exact echo of the
+  decoded prompt, counts it per run (`echoed_prompt_turns`), and records any other oversized output as an
+  error. Timing is unaffected: the echo arrives with the first output token.
+- SGLang returned one turn with no text chunks (usage said 150 tokens), the same engine behaviour as in
+  Step 2. As before, it is counted as a failed turn, which ends that session.
