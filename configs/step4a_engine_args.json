@@ -1,0 +1,21 @@
+{
+ "_comment": "Step 4a: one L40S, Qwen3-32B INT4, prefix cache and FP8 KV (docs/step4a_agent_1gpu_plan.md). Used with bench/agent_compare.py --args.",
+ "model": "RedHatAI/Qwen3-32B-quantized.w4a16",
+ "gpus": ["0"],
+ "configs": {"nocache": ["nocache", "sticky"], "cache": ["gpu", "sticky"], "cache-fp8kv": ["fp8kv", "sticky"]},
+ "check": ["nocache", "cache", "cache-fp8kv"],
+ "loads": [4, 8, 16, 32],
+ "quality": {"argsets": ["gpu", "fp8kv"], "n": 1319},
+ "vllm": {
+  "base": ["--max-model-len", "32768", "--enable-prompt-tokens-details"],
+  "nocache": ["--no-enable-prefix-caching"],
+  "gpu": [],
+  "fp8kv": ["--kv-cache-dtype", "fp8"]
+ },
+ "sglang": {
+  "base": ["--context-length", "32768", "--enable-cache-report"],
+  "nocache": ["--disable-radix-cache"],
+  "gpu": [],
+  "fp8kv": ["--kv-cache-dtype", "fp8_e4m3"]
+ }
+}

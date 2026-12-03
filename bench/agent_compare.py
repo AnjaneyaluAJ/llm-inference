@@ -9,8 +9,11 @@ routes across them (sticky or least-loaded).
 
 Engine options per configuration: configs/step4_engine_args.json.
 
-Usage: python bench/agent_compare.py [--check] [--reps 2] [--out /data/results/step4] [--only vllm:cpu-sticky,...]
-       [--loads 8,32,64,128] [--duration 600 --warmup 180]
+Step 4a (one GPU, docs/step4a_agent_1gpu_plan.md) uses the same runner with --args configs/step4a_engine_args.json,
+which also sets the model, the GPUs per replica, the configurations, the loads and the quality checks.
+
+Usage: python bench/agent_compare.py [--args configs/step4_engine_args.json] [--check] [--reps 2]
+       [--out /data/results/step4] [--only vllm:cpu-sticky,...] [--loads 8,32,64,128] [--duration 600 --warmup 180]
 """
 import argparse, json, random, time
 from pathlib import Path
@@ -19,16 +22,33 @@ import sweep
 from tool_compare import ENV
 
 HERE = Path(__file__).resolve().parent
+# Step 4 defaults; an --args file may override model, gpus, configs, check, loads and quality.
 MODEL = "Qwen/Qwen3-32B"
-ARGS = json.loads((HERE.parent / "configs" / "step4_engine_args.json").read_text())
+ARGS = {}
 CONFIGS = {  # name: (engine argument set, routing)
     "nocache": ("nocache", "ll"), "gpu-ll": ("gpu", "ll"), "gpu-sticky": ("gpu", "sticky"),
     "cpu-ll": ("cpu", "ll"), "cpu-sticky": ("cpu", "sticky"),
 }
+CHECK = ["nocache", "gpu-sticky", "cpu-sticky"]
+QUALITY = {"argsets": ["cpu"], "n": 100}
 ENGINES = ["vllm", "sglang"]
 LOADS = [8, 32, 64, 128]
+GPUS = ["0,1", "2,3", "4,5", "6,7"]
 PORTS = [8001, 8002, 8003, 8004]
 REPLICAS = ",".join(f"http://localhost:{p}" for p in PORTS)
+
+
+def load_args(path):
+    global MODEL, ARGS, CONFIGS, CHECK, QUALITY, LOADS, GPUS, PORTS, REPLICAS
+    ARGS = json.loads(Path(path).read_text())
+    MODEL = ARGS.get("model", MODEL)
+    CONFIGS = {k: tuple(v) for k, v in ARGS.get("configs", CONFIGS).items()}
+    CHECK = ARGS.get("check", CHECK)
+    QUALITY = ARGS.get("quality", QUALITY)
+    LOADS = ARGS.get("loads", LOADS)
+    GPUS = ARGS.get("gpus", GPUS)
+    PORTS = [8001 + i for i in range(len(GPUS))]
+    REPLICAS = ",".join(f"http://localhost:{p}" for p in PORTS)
 
 
 def cmd(engine, argset, port):
@@ -44,7 +64,7 @@ def start(engine, argset, logdir, timeout):
     t0 = time.time()
     names = []
     for i, p in enumerate(PORTS):
-        sweep._run(f"eng{i}", engine, cmd(engine, argset, p), f"{2 * i},{2 * i + 1}", p)
+        sweep._run(f"eng{i}", engine, cmd(engine, argset, p), GPUS[i], p)
         names.append(f"eng{i}")
     if not sweep._wait(PORTS, names, timeout):
         (logdir / "server.log").write_text(sweep.server_logs())
@@ -64,6 +84,7 @@ def agentload(sessions, routing, seed, out, duration, warmup, extra=()):
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--args", default=str(HERE.parent / "configs" / "step4_engine_args.json"))
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--reps", type=int, default=2)
     ap.add_argument("--first-rep", type=int, default=1)
@@ -73,6 +94,9 @@ def main():
     ap.add_argument("--duration", type=float, default=600)
     ap.add_argument("--warmup", type=float, default=180)
     ap.add_argument("--startup-timeout", type=int, default=2400)
+    a = ap.parse_args()
+    load_args(a.args)
+    ap.set_defaults(loads=",".join(map(str, LOADS)))
     a = ap.parse_args()
     only = set(filter(None, a.only.split(",")))
     loads = [int(x) for x in a.loads.split(",")]
@@ -88,7 +112,7 @@ def main():
         for rep in reps:
             rng = random.Random(9000 + rep)
             if a.check:  # one server set per (engine, argument set); routing does not change the server
-                order = [(e, c) for e in ENGINES for c in ("nocache", "gpu-sticky", "cpu-sticky")]
+                order = [(e, c) for e in ENGINES for c in CHECK]
             else:
                 order = [(e, c) for e in ENGINES for c in CONFIGS]
                 rng.shuffle(order)
@@ -106,7 +130,7 @@ def main():
                     continue
                 meta = {"engine": engine, "config": conf, "argset": argset, "routing": routing, "model": MODEL,
                         "image": sweep.IMAGES[engine], "cmd": cmd(engine, argset, PORTS[0]), "startup_s": up,
-                        "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+                        "gpus": GPUS, "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
                 (d / "meta.json").write_text(json.dumps(meta, indent=1))
                 print(f"[rep{rep}] {tag} up in {up:.0f}s", flush=True)
                 if a.check:
@@ -116,8 +140,9 @@ def main():
                         r = sweep.sh([sweep.PY, str(HERE / "offload_check.py"), "--base-url", "http://localhost:8001",
                                       "--model", MODEL, "--out-file", str(d / "offload_check.json")], env=ENV)
                         print(f"[check] {tag} offload: {(r.stdout.strip().splitlines() or [r.stderr[-300:]])[-1][:200]}", flush=True)
+                    if argset in QUALITY["argsets"]:
                         r = sweep.sh([sweep.PY, str(HERE / "quality.py"), "--base-url", "http://localhost:8001", "--model", MODEL,
-                                      "--n", "100", "--concurrency", "32", "--out", str(d / "quality.jsonl")], env=ENV)
+                                      "--n", str(QUALITY["n"]), "--concurrency", "32", "--out", str(d / "quality.jsonl")], env=ENV)
                         print(f"[check] {tag} quality: {(r.stdout.strip().splitlines() or [''])[-1]}", flush=True)
                 else:
                     lo = loads[:]; rng.shuffle(lo)
