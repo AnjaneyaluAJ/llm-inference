@@ -12,6 +12,10 @@ Routing is done here, across --replicas:
   sticky : a slot (and every session in it) always uses replica slot % R
   ll     : each turn goes to the replica with the fewest requests in flight (ties broken at random)
 
+With --max-active K (Step 4b), a gateway lets at most K sessions (conversations) be active at once.
+A slot whose session is about to start waits, in FIFO order, until an active session finishes all its
+turns. The wait is recorded per session (admit_wait on the session's first turn), never inside TTFT.
+
 Only turns that start in [--warmup, --duration) are measured. After --duration no new turns start;
 in-flight turns get --grace seconds, then are cancelled and counted as censored.
 
@@ -106,6 +110,9 @@ async def run(a):
     inflight = [0] * R
     route_rng = random.Random(a.seed + 7)
     recs, censored = [], [0]
+    gate = asyncio.Semaphore(a.max_active) if a.max_active else None  # FIFO when contended (Python >= 3.11)
+    waits = []  # (time admitted, seconds waited) per session
+    at_gate = [0]  # slots waiting at the gateway right now
     t_start = time.perf_counter()
     now = lambda: time.perf_counter() - t_start  # noqa: E731
 
@@ -124,35 +131,59 @@ async def run(a):
             prompt = prefix + T.make(f"{sid}:task", a.task)
             for t in range(2, start_turn + 1):
                 prompt += T.make(f"{sid}:out{t - 1}", a.out_len) + T.make(f"{sid}:tool{t}", a.tool)
-            for t in range(start_turn, a.turns + 1):
-                if now() >= a.duration:
-                    return
-                i = pick(slot)
-                inflight[i] += 1
-                st = now()
+            admit_wait = None
+            if gate:
+                w0 = now()
+                at_gate[0] += 1
                 try:
-                    rec, text = await one_turn(s, replicas[i], a.model, prompt, a.out_len)
+                    await gate.acquire()
                 finally:
-                    inflight[i] -= 1
-                rec["echoed_prompt"] = False
-                if len(text) > len(prompt) // 2:
-                    # Seen on vLLM v0.34.0 (Step 4a smoke test): on some turns the stream carries the decoded
-                    # prompt before the output. Timing is unaffected; strip the echo so the conversation stays
-                    # correct, and count it. Anything else this long is recorded as an error.
-                    echo = tok.decode(tok.encode(prompt))
-                    if text.startswith(echo):
-                        text, rec["echoed_prompt"] = text[len(echo):], True
-                    elif rec["error"] is None:
-                        rec["error"] = f"output text of {len(text)} chars for {a.out_len} tokens"
-                rec.update({"session": sid, "turn": t, "synthetic_history": n == 0 and t == start_turn and t > 1,
-                            "replica": i, "start": st, "end": now()})
-                recs.append(rec)
-                if rec["error"]:
-                    break  # a failed turn ends the session
-                prompt += text + (T.make(f"{sid}:tool{t + 1}", a.tool) if t < a.turns else "")
-                await asyncio.sleep(rng.expovariate(1 / a.think))
+                    at_gate[0] -= 1
+                if now() >= a.duration:
+                    gate.release()
+                    return
+                admit_wait = now() - w0
+                waits.append((now(), admit_wait))
+            try:
+                if await session(s, slot, rng, sid, n, start_turn, prompt, admit_wait):
+                    return
+            finally:
+                if gate:
+                    gate.release()
             n += 1
             start_turn = 1
+
+    async def session(s, slot, rng, sid, n, start_turn, prompt, admit_wait):
+        """Run one session's turns; returns True when the run is over."""
+        for t in range(start_turn, a.turns + 1):
+            if now() >= a.duration:
+                return True
+            i = pick(slot)
+            inflight[i] += 1
+            st = now()
+            try:
+                rec, text = await one_turn(s, replicas[i], a.model, prompt, a.out_len)
+            finally:
+                inflight[i] -= 1
+            rec["echoed_prompt"] = False
+            if len(text) > len(prompt) // 2:
+                # Seen on vLLM v0.34.0 (Step 4a smoke test): on some turns the stream carries the decoded
+                # prompt before the output. Timing is unaffected; strip the echo so the conversation stays
+                # correct, and count it. Anything else this long is recorded as an error.
+                echo = tok.decode(tok.encode(prompt))
+                if text.startswith(echo):
+                    text, rec["echoed_prompt"] = text[len(echo):], True
+                elif rec["error"] is None:
+                    rec["error"] = f"output text of {len(text)} chars for {a.out_len} tokens"
+            rec.update({"session": sid, "turn": t, "synthetic_history": n == 0 and t == start_turn and t > 1,
+                        "replica": i, "start": st, "end": now(),
+                        "admit_wait": admit_wait if t == start_turn else None})
+            recs.append(rec)
+            if rec["error"]:
+                break  # a failed turn ends the session
+            prompt += text + (T.make(f"{sid}:tool{t + 1}", a.tool) if t < a.turns else "")
+            await asyncio.sleep(rng.expovariate(1 / a.think))
+        return False
 
     timeout = aiohttp.ClientTimeout(total=None, sock_read=900)
     async with aiohttp.ClientSession(timeout=timeout, connector=aiohttp.TCPConnector(limit=0)) as s:
@@ -164,7 +195,8 @@ async def run(a):
         done, pending = await asyncio.wait(tasks, timeout=a.grace)
         for p in pending:
             p.cancel()
-        censored[0] = len(pending)
+        waiting_at_end = at_gate[0]
+        censored[0] = len(pending) - waiting_at_end  # slots still waiting at the gateway have no turn in flight
         await asyncio.gather(*pending, return_exceptions=True)
 
     W, D = a.warmup, a.duration
@@ -174,6 +206,7 @@ async def run(a):
     mins = (D - W) / 60
     ms = lambda xs, p: None if not xs else round(1000 * pct(xs, p), 1)  # noqa: E731
     ttft = [r["ttft"] for r in ok]
+    wm = [w for t, w in waits if W <= t < D]  # sessions admitted inside the window
     pt = [r["prompt_tokens"] for r in ok if r["prompt_tokens"]]
     ct = [(r["cached_tokens"] or 0, r["prompt_tokens"]) for r in ok if r["prompt_tokens"] and r["cached_tokens"] is not None]
     summary = {
@@ -190,6 +223,10 @@ async def run(a):
         "client_cached_fraction": (sum(c for c, _ in ct) / sum(p for _, p in ct)) if ct else None,
         "turns_per_replica": [sum(1 for r in ok if r["replica"] == i) for i in range(R)],
         "echoed_prompt_turns": sum(1 for r in meas if r.get("echoed_prompt")),
+        "max_active": a.max_active,
+        "admit_wait_s": {p: None if not wm else round(pct(wm, p), 1) for p in (50, 90, 99)},
+        "sessions_admitted_in_window": len(wm),
+        "slots_waiting_at_gateway_at_end": waiting_at_end,
     }
     with open(f"{a.out}.turns.jsonl", "w") as f:
         for r in recs:
@@ -197,7 +234,7 @@ async def run(a):
     Path(f"{a.out}.json").write_text(json.dumps(summary, indent=1))
     print(json.dumps({k: summary[k] for k in ("turns_per_min", "goodput_turns_per_min_ttft_2s", "ttft_ms",
                                               "mean_prompt_tokens", "client_cached_fraction", "turns_err", "censored_at_end",
-                                              "echoed_prompt_turns")}))
+                                              "echoed_prompt_turns", "admit_wait_s")}))
 
 
 if __name__ == "__main__":
@@ -218,4 +255,5 @@ if __name__ == "__main__":
     ap.add_argument("--grace", type=float, default=60)
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--max-active", type=int, default=0, help="gateway: at most K active sessions (0 = no limit)")
     asyncio.run(run(ap.parse_args()))

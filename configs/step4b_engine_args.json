@@ -1,0 +1,23 @@
+{
+ "_comment": "Step 4b: one L40S, Qwen3-32B INT4, FP8 KV, past the cache limit: no limit vs an engine cap on running requests vs a gateway that limits active conversations (docs/step4b_cliff_plan.md). Used with bench/agent_compare.py --args. K = floor(KV tokens at start-up / 16,000): vLLM 173,056 -> 10, SGLang 153,751 -> 9.",
+ "model": "RedHatAI/Qwen3-32B-quantized.w4a16",
+ "gpus": ["0"],
+ "configs": {
+  "fp8kv": ["fp8kv", "sticky"],
+  "fp8kv-cap": ["fp8kv-cap", "sticky"],
+  "fp8kv-gateway": ["fp8kv", "sticky", {"vllm": ["--max-active", "10"], "sglang": ["--max-active", "9"]}]
+ },
+ "check": ["fp8kv", "fp8kv-cap"],
+ "loads": [16, 32],
+ "quality": {"argsets": [], "n": 0},
+ "vllm": {
+  "base": ["--max-model-len", "32768", "--enable-prompt-tokens-details"],
+  "fp8kv": ["--kv-cache-dtype", "fp8"],
+  "fp8kv-cap": ["--kv-cache-dtype", "fp8", "--max-num-seqs", "10"]
+ },
+ "sglang": {
+  "base": ["--context-length", "32768", "--enable-cache-report"],
+  "fp8kv": ["--kv-cache-dtype", "fp8_e4m3"],
+  "fp8kv-cap": ["--kv-cache-dtype", "fp8_e4m3", "--max-running-requests", "9"]
+ }
+}

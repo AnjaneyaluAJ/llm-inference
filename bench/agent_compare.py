@@ -11,6 +11,8 @@ Engine options per configuration: configs/step4_engine_args.json.
 
 Step 4a (one GPU, docs/step4a_agent_1gpu_plan.md) uses the same runner with --args configs/step4a_engine_args.json,
 which also sets the model, the GPUs per replica, the configurations, the loads and the quality checks.
+Step 4b (docs/step4b_cliff_plan.md) uses configs/step4b_engine_args.json; a configuration may carry a third
+element, per-engine extra agentload.py options (the gateway's --max-active K).
 
 Usage: python bench/agent_compare.py [--args configs/step4_engine_args.json] [--check] [--reps 2]
        [--out /data/results/step4] [--only vllm:cpu-sticky,...] [--loads 8,32,64,128] [--duration 600 --warmup 180]
@@ -42,7 +44,7 @@ def load_args(path):
     global MODEL, ARGS, CONFIGS, CHECK, QUALITY, LOADS, GPUS, PORTS, REPLICAS
     ARGS = json.loads(Path(path).read_text())
     MODEL = ARGS.get("model", MODEL)
-    CONFIGS = {k: tuple(v) for k, v in ARGS.get("configs", CONFIGS).items()}
+    CONFIGS = {k: tuple(v) for k, v in ARGS.get("configs", CONFIGS).items()}  # (argset, routing[, {engine: [opts]}])
     CHECK = ARGS.get("check", CHECK)
     QUALITY = ARGS.get("quality", QUALITY)
     LOADS = ARGS.get("loads", LOADS)
@@ -120,7 +122,8 @@ def main():
                 tag = f"{engine}:{conf}"
                 if only and tag not in only:
                     continue
-                argset, routing = CONFIGS[conf]
+                argset, routing = CONFIGS[conf][:2]
+                load_opts = CONFIGS[conf][2].get(engine, []) if len(CONFIGS[conf]) > 2 else []
                 d = root / (f"{engine}/{argset}" if a.check else f"rep{rep}/{engine}/{conf}")
                 d.mkdir(parents=True, exist_ok=True)
                 try:
@@ -128,7 +131,7 @@ def main():
                 except RuntimeError as e:
                     print(f"[rep{rep}] {tag} START FAILED: {str(e)[:200]}", flush=True)
                     continue
-                meta = {"engine": engine, "config": conf, "argset": argset, "routing": routing, "model": MODEL,
+                meta = {"engine": engine, "config": conf, "argset": argset, "routing": routing, "load_opts": load_opts, "model": MODEL,
                         "image": sweep.IMAGES[engine], "cmd": cmd(engine, argset, PORTS[0]), "startup_s": up,
                         "gpus": GPUS, "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
                 (d / "meta.json").write_text(json.dumps(meta, indent=1))
@@ -152,7 +155,7 @@ def main():
                             continue
                         seed = 400000 + rep * 10000 + s  # same sessions for every engine and configuration within a repeat
                         t0 = time.strftime("%H:%M:%S", time.gmtime())
-                        msg = agentload(s, routing, seed, out, a.duration, a.warmup)
+                        msg = agentload(s, routing, seed, out, a.duration, a.warmup, load_opts)
                         print(f"[rep{rep}] {tag} s={s} ({t0}): {msg}", flush=True)
                 (d / "server.log").write_text(sweep.server_logs())
                 sweep.stop_all()
