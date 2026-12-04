@@ -190,3 +190,13 @@ smaller (1.83 s to 1.27 s). FP8 still did more on what users feel at that load: 
 - Two 7-minute windows per cell. Fine where the system is stable (3.1% median spread), not enough at the
   cache limit.
 - Default engine settings; no tuning of memory fraction, chunked prefill or eviction policy.
+
+## Extra runs after the results (not in the plan)
+
+Added on 2026-12-04, after the results above, because the two repeats of vLLM with FP8 KV at 16 sessions
+differ 2.8x. Two more runs of that one cell, each 30 minutes long (measured from minute 3), with new
+seeds and a fresh server per run, otherwise identical. Command:
+`python bench/agent_compare.py --args configs/step4a_engine_args.json --only vllm:cache-fp8kv --loads 16
+--duration 1800 --reps 2 --first-rep 3 --out /data/results/step4a_extra`.
+The question is descriptive: over a longer window, how much time does the cache spend in each state, and
+what is the average? No prediction was registered for it, and the tables above are not changed.
