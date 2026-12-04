@@ -200,3 +200,29 @@ seeds and a fresh server per run, otherwise identical. Command:
 --duration 1800 --reps 2 --first-rep 3 --out /data/results/step4a_extra`.
 The question is descriptive: over a longer window, how much time does the cache spend in each state, and
 what is the average? No prediction was registered for it, and the tables above are not changed.
+
+### Result of the extra runs
+
+Raw data in [extra/](extra/) (archive sha256 `696f26ab...80014960`, checksums matched).
+
+| Run | Turns per minute | Median / p90 time to first token | Cached fraction | Failed turns | vLLM echoes stripped |
+|---|---|---|---|---|---|
+| Extra 1 (27 measured minutes) | 21.9 | 2.3 s / 32.4 s | 0.64 | 4 | 5 |
+| Extra 2 (27 measured minutes) | 24.4 | 3.4 s / 32.1 s | 0.69 | 7 | 6 |
+
+Minute by minute (turns started / fraction of prompt tokens cached), the cache cycles rather than settling:
+about 3-4 minutes in the good state (45-50 turns started per minute, 0.81-0.88 cached), then about 4-5
+minutes thrashing (6-12 turns, 0.16-0.25 cached), then back. Of the 27 measured minutes, extra 1 spent 11
+in the good state (cached ≥ 0.6) and 14 thrashing (≤ 0.35); extra 2 spent 13 and 10.
+
+```
+extra 1: 16/.22 31/.86 14/.32 12/.21 8/.18 9/.22 9/.20 12/.41 48/.87 45/.87 45/.81 13/.20 6/.18 9/.20 9/.24
+         19/.76 47/.86 46/.85 29/.74 16/.36 8/.21 10/.18 8/.20 10/.21 22/.76 49/.86 44/.87 36/.77 10/.26 11/.20
+extra 2: 16/.24 29/.81 47/.87 30/.62 6/.19 12/.23 20/.74 31/.81 48/.87 47/.87 23/.54 9/.20 8/.19 9/.36 48/.88
+         48/.87 48/.86 27/.46 3/.21 10/.19 6/.27 31/.86 50/.86 45/.81 31/.62 5/.20 8/.16 9/.25 19/.60 27/.88
+```
+
+So the 2.8x gap between the two 7-minute repeats was the phase of this cycle each window happened to
+catch. Over 27 minutes the average is 22-24 turns per minute: about 2.5x BF16 KV with the cache at the same
+load (9.1) and 3x no cache (7.6), but with half of all minutes spent thrashing and a p90 time to first
+token above 30 s. The main tables keep the planned 7-minute results.
