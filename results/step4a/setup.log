@@ -1,0 +1,377 @@
++ sudo mkdir -p /data
++ sudo chown ubuntu:ubuntu /data
++ mkdir -p /data/logs /data/results /data/hf
++ python3 -m venv /data/venv
++ /data/venv/bin/pip -q install -U 'huggingface_hub[hf_xet]' aiohttp transformers pandas pyarrow
++ HF_HOME=/data/hf
++ HF_HOME=/data/hf
++ /data/venv/bin/hf download openai/gsm8k --repo-type dataset --include 'main/*' --local-dir /data/hf/gsm8k
++ /data/venv/bin/hf download RedHatAI/Qwen3-32B-quantized.w4a16
++ wait
++ docker pull lmsysorg/sglang:v0.5.23
++ docker pull vllm/vllm-openai:v0.34.0
+[90mHint: The `hf-cli` skill is not installed. Run `hf skills add -g` to teach your AI agents how to use the `hf` CLI.[0m
+Fetching 14 files:   0%|          | 0/14 [00:00<?, ?it/s]v0.34.0: Pulling from vllm/vllm-openai
+Fetching 2 files:   0%|          | 0/2 [00:00<?, ?it/s]v0.5.23: Pulling from lmsysorg/sglang
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Fetching 14 files:   7%|▋         | 1/14 [00:00<00:02,  5.43it/s]cf57d2112d89: Pulling fs layer
+297a3e32e3eb: Pulling fs layer
+b1dceeafcd5e: Pulling fs layer
+13eb87ac616f: Pulling fs layer
+69811b3f6ebf: Pulling fs layer
+b14564de6d7c: Pulling fs layer
+526d5438c009: Pulling fs layer
+89d5aef3362f: Pulling fs layer
+33f5f07e9320: Pulling fs layer
+119e6df9fc6a: Pulling fs layer
+0215040ad1a4: Pulling fs layer
+0c17c37cb133: Pulling fs layer
+0b3b5bd92824: Pulling fs layer
+eb24958619d0: Pulling fs layer
+bf6b8a95892c: Pulling fs layer
+1dbd05959586: Pulling fs layer
+d10ed876b90b: Pulling fs layer
+f007a2d20660: Pulling fs layer
+31fbb8600117: Pulling fs layer
+c567a87f21d2: Pulling fs layer
+754032b1d08d: Pulling fs layer
+5b7b6b349d38: Pulling fs layer
+9c6151e68671: Pulling fs layer
+4f4fb700ef54: Pulling fs layer
+e41e886af3cd: Pulling fs layer
+68c7c8dcdcbd: Pulling fs layer
+d121b786a087: Pulling fs layer
+2626ec1d2684: Pulling fs layer
+168bdf077e38: Pulling fs layer
+2dcfbc348cde: Pulling fs layer
+41eaa41e205a: Pulling fs layer
+41eaa41e205a: Pulling fs layer
+70f87b6ed43e: Pulling fs layer
+4b9fc4331be5: Pulling fs layer
+2b27998691cb: Pulling fs layer
+648f7856342e: Pulling fs layer
+cfc02c41139a: Pulling fs layer
+8edf1342a332: Pulling fs layer
+e46565c51c48: Pulling fs layer
+fa1765b09db3: Pulling fs layer
+Fetching 14 files:  36%|███▌      | 5/14 [00:00<00:00, 19.95it/s]13eb87ac616f: Download complete
+Fetching 14 files:  57%|█████▋    | 8/14 [00:00<00:00, 15.77it/s]Fetching 2 files:  50%|█████     | 1/2 [00:00<00:00,  1.90it/s]89d5aef3362f: Download complete
+cf57d2112d89: Download complete
+297a3e32e3eb: Download complete
+526d5438c009: Download complete
+Fetching 2 files: 100%|██████████| 2/2 [00:00<00:00,  3.51it/s]
+[32m✓ Downloaded[0m
+  path: /data/hf/gsm8k
+b14564de6d7c: Download complete
+Fetching 14 files:  71%|███████▏  | 10/14 [00:00<00:00, 13.80it/s]33f5f07e9320: Download complete
+0c17c37cb133: Download complete
+0215040ad1a4: Download complete
+69811b3f6ebf: Download complete
+eb24958619d0: Download complete
+119e6df9fc6a: Download complete
+cf57d2112d89: Pull complete
+d10ed876b90b: Download complete
+1dbd05959586: Download complete
+f007a2d20660: Download complete
+bf6b8a95892c: Download complete
+9c6151e68671: Download complete
+0b3b5bd92824: Download complete
+68c7c8dcdcbd: Download complete
+c567a87f21d2: Download complete
+e41e886af3cd: Download complete
+2626ec1d2684: Download complete
+168bdf077e38: Download complete
+d121b786a087: Download complete
+41eaa41e205a: Download complete
+b1dceeafcd5e: Download complete
+4f4fb700ef54: Download complete
+31fbb8600117: Download complete
+4b9fc4331be5: Download complete
+70f87b6ed43e: Download complete
+2dcfbc348cde: Download complete
+2b27998691cb: Download complete
+c567a87f21d2: Pull complete
+95e35692d3cc: Pulling fs layer
+7e811f7221c2: Pulling fs layer
+4f4fb700ef54: Pulling fs layer
+059fce6c4f38: Pulling fs layer
+a56e4696faf5: Pulling fs layer
+a7e8109b8315: Pulling fs layer
+dbe8e38f5a59: Pulling fs layer
+730c8029606b: Pulling fs layer
+adebc1576f3c: Pulling fs layer
+cb2c23dbe0f1: Pulling fs layer
+cb3db0ad5ae0: Pulling fs layer
+43082d5f32ca: Pulling fs layer
+dca5e93143cb: Pulling fs layer
+3406c96ff718: Pulling fs layer
+45b3ea72fe13: Pulling fs layer
+daf53edca537: Pulling fs layer
+4f4fb700ef54: Pulling fs layer
+ff4b5cb7fec3: Pulling fs layer
+127a30705ed4: Pulling fs layer
+6b16818028cd: Pulling fs layer
+689b91d88a0f: Pulling fs layer
+ccf9c70a85fc: Pulling fs layer
+a30da298bda6: Pulling fs layer
+5abf2bff7798: Pulling fs layer
+24e9f416bf66: Pulling fs layer
+21e0ed254c8b: Pulling fs layer
+321c3b553380: Pulling fs layer
+fb3828fbc696: Pulling fs layer
+5a5a67337324: Pulling fs layer
+220c1278817a: Pulling fs layer
+b2ca1518ee8a: Pulling fs layer
+cc689184d8c0: Pulling fs layer
+5e25946ba40d: Pulling fs layer
+4f4fb700ef54: Pulling fs layer
+400821fd86ee: Pulling fs layer
+12b805bb314a: Pulling fs layer
+18cc4a0367f0: Pulling fs layer
+fe94765fbfcd: Pulling fs layer
+6368b89ea9cf: Pulling fs layer
+b568c50bcdfd: Pulling fs layer
+eae481803d32: Pulling fs layer
+3f40ab09d1fc: Pulling fs layer
+f99bfd0537cd: Pulling fs layer
+422df9348ee2: Pulling fs layer
+7e6e628dfcf6: Pulling fs layer
+4f4fb700ef54: Pulling fs layer
+8bd080c2e4b2: Pulling fs layer
+6ee5e3aed0b1: Pulling fs layer
+5662b9d077ee: Pulling fs layer
+64c407c7662c: Pulling fs layer
+59a6592bb3bf: Pulling fs layer
+b533a7368b7d: Pulling fs layer
+3317210dcf9a: Pulling fs layer
+efe807e09eb1: Pulling fs layer
+cbfad2966806: Pulling fs layer
+4f4fb700ef54: Pulling fs layer
+4f39418cd589: Pulling fs layer
+9e3a89aa5f23: Pulling fs layer
+0d1f02a4d174: Pulling fs layer
+4f4fb700ef54: Pulling fs layer
+f97f693ab8e3: Pulling fs layer
+686836b25fd2: Pulling fs layer
+2c276d5615de: Pulling fs layer
+f50a2af9072a: Pulling fs layer
+d1ccef44802e: Pulling fs layer
+e86d345d6d10: Pulling fs layer
+7d5bf360fe3e: Pulling fs layer
+00fad911c893: Pulling fs layer
+f0af354daeda: Pulling fs layer
+d3e629367990: Pulling fs layer
+4f4fb700ef54: Download complete
+cfc02c41139a: Download complete
+e46565c51c48: Download complete
+Fetching 14 files:  71%|███████▏  | 10/14 [00:20<00:00, 13.80it/s]fa1765b09db3: Download complete
+8edf1342a332: Download complete
+0b3b5bd92824: Pull complete
+95e35692d3cc: Download complete
+059fce6c4f38: Download complete
+730c8029606b: Download complete
+dbe8e38f5a59: Download complete
+cb3db0ad5ae0: Download complete
+a56e4696faf5: Download complete
+43082d5f32ca: Download complete
+45b3ea72fe13: Download complete
+cb2c23dbe0f1: Download complete
+daf53edca537: Download complete
+ccf9c70a85fc: Download complete
+6b16818028cd: Download complete
+3406c96ff718: Download complete
+21e0ed254c8b: Download complete
+5abf2bff7798: Download complete
+fb3828fbc696: Download complete
+321c3b553380: Download complete
+b2ca1518ee8a: Download complete
+cc689184d8c0: Download complete
+127a30705ed4: Download complete
+220c1278817a: Download complete
+5e25946ba40d: Download complete
+fe94765fbfcd: Download complete
+689b91d88a0f: Download complete
+400821fd86ee: Download complete
+18cc4a0367f0: Download complete
+8bd080c2e4b2: Download complete
+7e6e628dfcf6: Download complete
+6ee5e3aed0b1: Download complete
+b568c50bcdfd: Download complete
+59a6592bb3bf: Download complete
+9e3a89aa5f23: Download complete
+cbfad2966806: Download complete
+0d1f02a4d174: Download complete
+a7e8109b8315: Download complete
+e86d345d6d10: Download complete
+f50a2af9072a: Download complete
+5a5a67337324: Download complete
+00fad911c893: Download complete
+f0af354daeda: Download complete
+686836b25fd2: Download complete
+ff4b5cb7fec3: Download complete
+3317210dcf9a: Download complete
+efe807e09eb1: Download complete
+f97f693ab8e3: Download complete
+6368b89ea9cf: Download complete
+4f39418cd589: Download complete
+12b805bb314a: Download complete
+d3e629367990: Download complete
+3f40ab09d1fc: Download complete
+d1ccef44802e: Download complete
+64c407c7662c: Download complete
+24e9f416bf66: Download complete
+689b91d88a0f: Pull complete
+2c276d5615de: Download complete
+adebc1576f3c: Download complete
+4659e0e70924: Download complete
+44136fa355b3: Download complete
+422df9348ee2: Download complete
+7d5bf360fe3e: Download complete
+f99bfd0537cd: Download complete
+70f87b6ed43e: Pull complete
+dca5e93143cb: Download complete
+95e35692d3cc: Pull complete
+526d5438c009: Pull complete
+5e25946ba40d: Pull complete
+297a3e32e3eb: Pull complete
+e46565c51c48: Pull complete
+f0af354daeda: Pull complete
+ccf9c70a85fc: Pull complete
+730c8029606b: Pull complete
+b1dceeafcd5e: Pull complete
+5b7b6b349d38: Download complete
+5b7b6b349d38: Pull complete
+4b9fc4331be5: Pull complete
+69811b3f6ebf: Pull complete
+eb24958619d0: Pull complete
+2626ec1d2684: Pull complete
+119e6df9fc6a: Pull complete
+168bdf077e38: Pull complete
+41eaa41e205a: Pull complete
+d10ed876b90b: Pull complete
+fa1765b09db3: Pull complete
+5662b9d077ee: Download complete
+a30da298bda6: Download complete
+a30da298bda6: Pull complete
+21e0ed254c8b: Pull complete
+cb3db0ad5ae0: Pull complete
+8bd080c2e4b2: Pull complete
+b533a7368b7d: Download complete
+b533a7368b7d: Pull complete
+cc689184d8c0: Pull complete
+400821fd86ee: Pull complete
+adebc1576f3c: Pull complete
+127a30705ed4: Pull complete
+3f40ab09d1fc: Pull complete
+f99bfd0537cd: Pull complete
+eae481803d32: Download complete
+daf53edca537: Pull complete
+d1ccef44802e: Pull complete
+5abf2bff7798: Pull complete
+321c3b553380: Pull complete
+24e9f416bf66: Pull complete
+422df9348ee2: Pull complete
+b2ca1518ee8a: Pull complete
+059fce6c4f38: Pull complete
+754032b1d08d: Download complete
+45b3ea72fe13: Pull complete
+a56e4696faf5: Pull complete
+Fetching 14 files:  79%|███████▊  | 11/14 [05:44<03:08, 62.79s/it]Fetching 14 files:  86%|████████▌ | 12/14 [06:00<01:46, 53.02s/it]648f7856342e: Download complete
+Fetching 14 files:  93%|█████████▎| 13/14 [06:03<00:41, 41.80s/it]Fetching 14 files: 100%|██████████| 14/14 [06:06<00:00, 26.16s/it]
+[32m✓ Downloaded[0m
+  path: /data/hf/hub/models--RedHatAI--Qwen3-32B-quantized.w4a16/snapshots/b4ddda4071dc28b34b99927b2ca12927662fda2b
+7e811f7221c2: Download complete
+648f7856342e: Pull complete
+7e811f7221c2: Pull complete
+7e6e628dfcf6: Pull complete
+efe807e09eb1: Pull complete
+b568c50bcdfd: Pull complete
+754032b1d08d: Pull complete
+13eb87ac616f: Pull complete
+2b27998691cb: Pull complete
+0215040ad1a4: Pull complete
+eae481803d32: Pull complete
+33f5f07e9320: Pull complete
+43082d5f32ca: Pull complete
+1dbd05959586: Pull complete
+d3e629367990: Pull complete
+ff4b5cb7fec3: Pull complete
+dbe8e38f5a59: Pull complete
+fb3828fbc696: Pull complete
+6ee5e3aed0b1: Pull complete
+64c407c7662c: Pull complete
+31fbb8600117: Pull complete
+bf6b8a95892c: Pull complete
+220c1278817a: Pull complete
+4f4fb700ef54: Pull complete
+cfc02c41139a: Pull complete
+18cc4a0367f0: Pull complete
+8edf1342a332: Pull complete
+e41e886af3cd: Pull complete
+3406c96ff718: Pull complete
+d121b786a087: Pull complete
+89d5aef3362f: Pull complete
+6368b89ea9cf: Pull complete
+a7e8109b8315: Pull complete
+2dcfbc348cde: Pull complete
+9c6151e68671: Pull complete
+0c17c37cb133: Pull complete
+68c7c8dcdcbd: Pull complete
+b14564de6d7c: Pull complete
+f007a2d20660: Pull complete
+Digest: sha256:20fdb089454afbb324efa4110a2c025ff7b27cc1a086e07aa580b18df8ad1ce1
+Status: Downloaded newer image for vllm/vllm-openai:v0.34.0
+docker.io/vllm/vllm-openai:v0.34.0
+00fad911c893: Pull complete
+5a5a67337324: Pull complete
+e86d345d6d10: Pull complete
+2c276d5615de: Pull complete
+12b805bb314a: Pull complete
+7d5bf360fe3e: Pull complete
+cb2c23dbe0f1: Pull complete
+cbfad2966806: Pull complete
+9e3a89aa5f23: Pull complete
+0d1f02a4d174: Pull complete
+686836b25fd2: Pull complete
+3317210dcf9a: Pull complete
+6b16818028cd: Pull complete
+dca5e93143cb: Pull complete
+f50a2af9072a: Pull complete
+5662b9d077ee: Pull complete
+59a6592bb3bf: Pull complete
+4f39418cd589: Pull complete
+f97f693ab8e3: Pull complete
+fe94765fbfcd: Pull complete
+4f4fb700ef54: Pull complete
+Digest: sha256:f832b5c39559c9caa900b22ad37c76fcce66470676855c42052102c537812f1f
+Status: Downloaded newer image for lmsysorg/sglang:v0.5.23
+docker.io/lmsysorg/sglang:v0.5.23
++ nvidia-smi
+Thu Dec  3 09:39:31 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 620.70.06              KMD Version: 620.70.06     CUDA UMD Version: 13.5     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA L40S                    On  |   00000000:36:00.0 Off |                    0 |
+| N/A   35C    P0             63W /  350W |       0MiB /  46068MiB |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
++ docker images --digests
++ grep -E 'vllm|sglang'
+vllm/vllm-openai   v0.34.0   sha256:20fdb089454afbb324efa4110a2c025ff7b27cc1a086e07aa580b18df8ad1ce1   20fdb089454a   2 weeks ago   36.3GB
+lmsysorg/sglang    v0.5.23   sha256:f832b5c39559c9caa900b22ad37c76fcce66470676855c42052102c537812f1f   f832b5c39559   4 weeks ago   56.4GB
++ du -sh /data/hf
+18G	/data/hf
++ echo SETUP_DONE
+SETUP_DONE

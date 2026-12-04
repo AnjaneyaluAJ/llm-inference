@@ -1,0 +1,45 @@
+{
+ "config": {
+  "replicas": "http://localhost:8001",
+  "model": "RedHatAI/Qwen3-32B-quantized.w4a16",
+  "tokenizer": "RedHatAI/Qwen3-32B-quantized.w4a16",
+  "sessions": 8,
+  "routing": "sticky",
+  "turns": 12,
+  "prefix": 3000,
+  "task": 500,
+  "tool": 1500,
+  "out_len": 150,
+  "think": 2.0,
+  "duration": 90.0,
+  "warmup": 30.0,
+  "grace": 60,
+  "seed": 1,
+  "out": "/data/results/step4a/check/vllm/fp8kv/smoke"
+ },
+ "turns_started_in_window": 33,
+ "turns_ok": 32,
+ "turns_err": 1,
+ "censored_at_end": 0,
+ "errors_sample": [
+  "HTTP 400: {\"error\":{\"message\":\"This model's maximum context length is 32768 tokens. However, your prompt contains at least 32769 input tokens, which exceeds this limit even without any output tokens. Please red"
+ ],
+ "turns_per_min": 32.0,
+ "output_tok_per_s": 80.0,
+ "goodput_turns_per_min_ttft_2s": 4.0,
+ "ttft_ms": {
+  "50": 3976.8,
+  "90": 5397.4,
+  "99": 9007.8
+ },
+ "turn_ms": {
+  "50": 12039.1,
+  "90": 13076.1,
+  "99": 13375.2
+ },
+ "mean_prompt_tokens": 14804.59375,
+ "client_cached_fraction": 0.8899940263473964,
+ "turns_per_replica": [
+  32
+ ]
+}
