@@ -4,6 +4,8 @@ Reads results/step4b/rep1/<engine>/<arm>/s<N>.json (+ .turns.jsonl, .metrics_sta
 sweep4b.log for run start times and gpu.csv for power. One run per cell.
 
 Usage: python bench/step4b_analyze.py [--root results/step4b]
+Step 4c (docs/step4c_offload_1gpu_plan.md): python bench/step4b_analyze.py --root results/step4c
+  --arms fp8kv,fp8kv-cpu,fp8kv-gateway --rep 2 --log sweep4c.log --date 2026-12-06
 Writes <root>/summary.csv and <root>/minutes.csv, and prints the tables used in the README.
 """
 import argparse, csv, json, re
@@ -17,10 +19,15 @@ LOADS = [16, 32]
 THRASH = 0.5  # plan: a minute whose started turns had a cached fraction below 0.5
 
 
-def run_starts(log):
-    """(engine, arm, load) -> UTC start, from '[rep1] vllm:fp8kv s=16 (22:42:57): ...'. The sweep ran 2026-12-04."""
-    return {(e, a, int(s)): datetime.fromisoformat(f"2026-12-04T{hms}")
-            for e, a, s, hms in re.findall(r"\[rep1\] (\w+):([\w-]+) s=(\d+) \((\d\d:\d\d:\d\d)\)", log)}
+def run_starts(log, rep, date):
+    """(engine, arm, load) -> UTC start, from '[rep1] vllm:fp8kv s=16 (22:42:57): ...'. A time earlier than the
+    first run's is taken to be on the next day."""
+    out, first = {}, None
+    for e, a, s, hms in re.findall(rf"\[rep{rep}\] (\w+):([\w-]+) s=(\d+) \((\d\d:\d\d:\d\d)\)", log):
+        t = datetime.fromisoformat(f"{date}T{hms}")
+        first = first or t
+        out[(e, a, int(s))] = t if t >= first else t + timedelta(days=1)
+    return out
 
 
 def load_power(path):
@@ -49,17 +56,24 @@ def minutes(turns, warm_s, dur_s):
 
 
 def main():
+    global ARMS
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default="results/step4b")
-    root = Path(ap.parse_args().root)
-    starts = run_starts((root / "sweep4b.log").read_text())
+    ap.add_argument("--arms", default="fp8kv,fp8kv-cap,fp8kv-gateway")
+    ap.add_argument("--rep", type=int, default=1)
+    ap.add_argument("--log", default="sweep4b.log")
+    ap.add_argument("--date", default="2026-12-04", help="UTC date of the first run")
+    args = ap.parse_args()
+    ARMS = args.arms.split(",")
+    root = Path(args.root)
+    starts = run_starts((root / args.log).read_text(), args.rep, args.date)
     power = load_power(root / "gpu.csv")
 
     rows, mrows = [], []
     for e in ENGINES:
         for a in ARMS:
             for s in LOADS:
-                d = root / "rep1" / e / a
+                d = root / f"rep{args.rep}" / e / a
                 j = json.loads((d / f"s{s}.json").read_text())
                 W, D = int(j["config"]["warmup"]), int(j["config"]["duration"])
                 turns = [json.loads(l) for l in open(d / f"s{s}.turns.jsonl")]
@@ -121,11 +135,13 @@ def main():
     print("\n### KV capacity at start-up (tokens) and caps, from server.log")
     for e in ENGINES:
         for a in ARMS:
-            t = (root / "rep1" / e / a / "server.log").read_text(errors="replace")
+            t = (root / f"rep{args.rep}" / e / a / "server.log").read_text(errors="replace")
             kv = (re.findall(r"GPU KV cache size: ([\d,]+) tokens", t) or re.findall(r"max_total_num_tokens=(\d+)", t))[0]
             cap = re.findall(r"max_num_seqs['\"]?[:=] ?(\d+)", t) or re.findall(r"max_running_requests=(\d+)", t)
             print(f"| {e} | {a} | {int(kv.replace(',', '')):,} | cap {cap[0] if cap else 'default'} |")
 
+    if "fp8kv-cap" not in ARMS:
+        return
     print("\n### Predictions")
     x = lambda e, a, s, k="turns_per_min": R[(e, a, s)][k]  # noqa: E731
     for e in ENGINES:
