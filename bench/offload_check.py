@@ -4,6 +4,7 @@ For each of --n prompts of --len tokens: send it cold; push it out of GPU memory
 of the same length; send it again (served from the CPU tier if offload works); send it once more (GPU hit).
 Records time to first token and the first --out greedy tokens of each, and compares them with the cold run.
 Exact equality is not guaranteed (batch shapes change the arithmetic slightly), so this is an observation.
+Also records the cached_tokens the engine reports in usage, to see whether CPU-tier hits are counted there.
 """
 import argparse, asyncio, json, random, time
 
@@ -12,17 +13,21 @@ from transformers import AutoTokenizer
 
 
 async def ask(s, url, model, prompt, n):
-    body = {"model": model, "prompt": prompt, "max_tokens": n, "temperature": 0.0, "ignore_eos": True, "stream": True}
-    t0 = time.perf_counter(); ttft = None; text = []
+    body = {"model": model, "prompt": prompt, "max_tokens": n, "temperature": 0.0, "ignore_eos": True, "stream": True,
+            "stream_options": {"include_usage": True}}
+    t0 = time.perf_counter(); ttft = None; text = []; cached = None
     async with s.post(url + "/v1/completions", json=body) as r:
         async for raw in r.content:
             line = raw.decode().strip()
             if line.startswith("data:") and line[5:].strip() != "[DONE]":
-                c = json.loads(line[5:])["choices"]
+                j = json.loads(line[5:]); c = j.get("choices")
+                u = j.get("usage") or {}
+                if u.get("prompt_tokens_details"):
+                    cached = u["prompt_tokens_details"].get("cached_tokens")
                 if c and c[0].get("text"):
                     ttft = ttft or time.perf_counter() - t0
                     text.append(c[0]["text"])
-    return ttft, "".join(text)
+    return ttft, "".join(text), cached
 
 
 async def main(a):
@@ -35,13 +40,14 @@ async def main(a):
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=None)) as s:
         for i in range(a.n):
             p = mk(f"p{i}")
-            t_cold, cold = await ask(s, a.base_url, a.model, p, a.out)
+            t_cold, cold, c_cold = await ask(s, a.base_url, a.model, p, a.out)
             for j in range(a.fill):
                 await ask(s, a.base_url, a.model, mk(f"f{i}.{j}"), 1)
-            t_cpu, cpu = await ask(s, a.base_url, a.model, p, a.out)
-            t_gpu, gpu = await ask(s, a.base_url, a.model, p, a.out)
+            t_cpu, cpu, c_cpu = await ask(s, a.base_url, a.model, p, a.out)
+            t_gpu, gpu, c_gpu = await ask(s, a.base_url, a.model, p, a.out)
             res.append({"i": i, "ttft_cold": t_cold, "ttft_after_evict": t_cpu, "ttft_again": t_gpu,
                         "same_after_evict": cpu == cold, "same_again": gpu == cold,
+                        "cached_cold": c_cold, "cached_after_evict": c_cpu, "cached_again": c_gpu,
                         "cold": cold, "after_evict": cpu, "again": gpu})
     out = {"n": a.n, "len": a.len, "fill": a.fill,
            "same_after_evict": sum(r["same_after_evict"] for r in res), "same_again": sum(r["same_again"] for r in res),

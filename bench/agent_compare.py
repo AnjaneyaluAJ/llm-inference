@@ -13,6 +13,8 @@ Step 4a (one GPU, docs/step4a_agent_1gpu_plan.md) uses the same runner with --ar
 which also sets the model, the GPUs per replica, the configurations, the loads and the quality checks.
 Step 4b (docs/step4b_cliff_plan.md) uses configs/step4b_engine_args.json; a configuration may carry a third
 element, per-engine extra agentload.py options (the gateway's --max-active K).
+Step 4c (docs/step4c_offload_1gpu_plan.md) uses configs/step4c_engine_args.json; its "offload_check" list is
+passed to offload_check.py for every argument set whose name contains "cpu".
 
 Usage: python bench/agent_compare.py [--args configs/step4_engine_args.json] [--check] [--reps 2]
        [--out /data/results/step4] [--only vllm:cpu-sticky,...] [--loads 8,32,64,128] [--duration 600 --warmup 180]
@@ -139,9 +141,10 @@ def main():
                 if a.check:
                     msg = agentload(8, "sticky", 1, d / "smoke", 90, 30)
                     print(f"[check] {tag} smoke: {msg}", flush=True)
-                    if argset == "cpu":
+                    if "cpu" in argset:
                         r = sweep.sh([sweep.PY, str(HERE / "offload_check.py"), "--base-url", "http://localhost:8001",
-                                      "--model", MODEL, "--out-file", str(d / "offload_check.json")], env=ENV)
+                                      "--model", MODEL, "--out-file", str(d / "offload_check.json"),
+                                      *ARGS.get("offload_check", [])], env=ENV)
                         print(f"[check] {tag} offload: {(r.stdout.strip().splitlines() or [r.stderr[-300:]])[-1][:200]}", flush=True)
                     if argset in QUALITY["argsets"]:
                         r = sweep.sh([sweep.PY, str(HERE / "quality.py"), "--base-url", "http://localhost:8001", "--model", MODEL,

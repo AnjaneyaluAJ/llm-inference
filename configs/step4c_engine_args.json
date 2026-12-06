@@ -1,0 +1,24 @@
+{
+ "_comment": "Step 4c: one L40S, Qwen3-32B INT4, FP8 KV, past the cache limit: no limit vs CPU KV offload (100 GiB) vs the Step 4b gateway (docs/step4c_offload_1gpu_plan.md). Used with bench/agent_compare.py --args. Offload options confirmed in the images on 2026-12-06: vLLM OffloadingConnector reads cpu_bytes_to_use (v1/kv_offload/cpu/spec.py); SGLang --hicache-size is the host pool in GB.",
+ "model": "RedHatAI/Qwen3-32B-quantized.w4a16",
+ "gpus": ["0"],
+ "configs": {
+  "fp8kv": ["fp8kv", "sticky"],
+  "fp8kv-cpu": ["fp8kv-cpu", "sticky"],
+  "fp8kv-gateway": ["fp8kv", "sticky", {"vllm": ["--max-active", "10"], "sglang": ["--max-active", "9"]}]
+ },
+ "check": ["fp8kv-cpu"],
+ "loads": [16, 32],
+ "quality": {"argsets": [], "n": 0},
+ "offload_check": ["--n", "10", "--len", "16000", "--fill", "14"],
+ "vllm": {
+  "base": ["--max-model-len", "32768", "--enable-prompt-tokens-details"],
+  "fp8kv": ["--kv-cache-dtype", "fp8"],
+  "fp8kv-cpu": ["--kv-cache-dtype", "fp8", "--kv-transfer-config", "{\"kv_connector\":\"OffloadingConnector\",\"kv_role\":\"kv_both\",\"kv_connector_extra_config\":{\"cpu_bytes_to_use\":107374182400}}"]
+ },
+ "sglang": {
+  "base": ["--context-length", "32768", "--enable-cache-report"],
+  "fp8kv": ["--kv-cache-dtype", "fp8_e4m3"],
+  "fp8kv-cpu": ["--kv-cache-dtype", "fp8_e4m3", "--enable-hierarchical-cache", "--hicache-size", "100"]
+ }
+}
