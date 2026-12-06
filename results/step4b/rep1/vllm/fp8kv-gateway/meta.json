@@ -1,0 +1,28 @@
+{
+ "engine": "vllm",
+ "config": "fp8kv-gateway",
+ "argset": "fp8kv",
+ "routing": "sticky",
+ "load_opts": [
+  "--max-active",
+  "10"
+ ],
+ "model": "RedHatAI/Qwen3-32B-quantized.w4a16",
+ "image": "vllm/vllm-openai:v0.34.0",
+ "cmd": [
+  "--model",
+  "RedHatAI/Qwen3-32B-quantized.w4a16",
+  "--port",
+  "8001",
+  "--max-model-len",
+  "32768",
+  "--enable-prompt-tokens-details",
+  "--kv-cache-dtype",
+  "fp8"
+ ],
+ "startup_s": 106.00284099578857,
+ "gpus": [
+  "0"
+ ],
+ "started": "2026-12-04T21:40:53Z"
+}
