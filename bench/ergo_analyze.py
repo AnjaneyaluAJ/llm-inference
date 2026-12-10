@@ -82,6 +82,53 @@ out["phaseF"] = F
 b = KV_BYTES_PER_GPU * NGPU / KV_TOKENS
 out["kv"] = {"bytes_per_token": b, "kib_per_token": b / 1024, "gib_per_1m_tokens": b * 1e6 / 2**30}
 
+# Phase G: hard reasoning (amendment 3)
+G = {}
+STEM = {"math", "physics", "chemistry", "engineering"}
+for name in ("aime_think", "aime_nothink", "mmlupro_think", "mmlupro_nothink", "gpqa_think"):
+    f = D / f"phaseG/{name}.jsonl"
+    if not f.exists():
+        continue
+    rows = load(f)
+    g = summ(rows)
+    g["no_answer"] = sum(1 for r in rows if r.get("pred") is None)
+    done = [r for r in rows if r.get("finish") != "length"]
+    g["accuracy_excl_cutoff"] = sum(bool(r["correct"]) for r in done) / len(done)
+    g["wall_s_total"] = None
+    g["latency_p50_s"] = st.median(r["latency"] for r in rows)
+    g["completion_tokens_total"] = sum(r["completion_tokens"] for r in rows)
+    if name.startswith(("aime", "gpqa")):
+        byq = {}
+        for r in rows:
+            byq.setdefault(r["i"], []).append(bool(r["correct"]))
+        g["problems"] = len(byq)
+        g["all_samples_right"] = sum(all(v) for v in byq.values())
+        g["pass_at_4"] = sum(any(v) for v in byq.values()) / len(byq)
+        g["cutoff_problems"] = sorted({r["i"] for r in rows if r.get("finish") == "length"}, key=str)
+    if name.startswith("mmlupro"):
+        cats = {}
+        for r in rows:
+            cats.setdefault(r["category"], []).append(bool(r["correct"]))
+        g["by_category"] = {c: {"n": len(v), "accuracy": sum(v) / len(v)} for c, v in sorted(cats.items())}
+    G[name] = g
+if "mmlupro_think" in G and "mmlupro_nothink" in G:
+    on, offc = G["mmlupro_think"]["by_category"], G["mmlupro_nothink"]["by_category"]
+    gain = {c: on[c]["accuracy"] - offc[c]["accuracy"] for c in on if c in offc}
+    def pooled(sel, which):
+        rows = load(D / f"phaseG/mmlupro_{which}.jsonl")
+        rr = [bool(r["correct"]) for r in rows if (r["category"] in STEM) == sel]
+        return sum(rr) / len(rr), len(rr)
+    st_on, n_st = pooled(True, "think"); st_off, _ = pooled(True, "nothink")
+    ot_on, n_ot = pooled(False, "think"); ot_off, _ = pooled(False, "nothink")
+    G["mmlupro_gain"] = {"by_category": gain, "stem_gain": st_on - st_off, "other_gain": ot_on - ot_off,
+                         "stem_n": n_st, "other_n": n_ot, "stem_on": st_on, "stem_off": st_off,
+                         "other_on": ot_on, "other_off": ot_off}
+for name in list(G):
+    sf = D / f"phaseG/{name}.summary.json"
+    if sf.exists():
+        G[name]["wall_s_total"] = json.load(open(sf))["wall_s"]
+out["phaseG"] = G
+
 json.dump(out, open(D / "summary.json", "w"), indent=1)
 
 # markdown
@@ -105,3 +152,25 @@ for r in F:
           f"({r['reasoning_only_turns']} turns) | {r['ttft_p50_s']:.2f} / {r['ttft_p90_s']:.2f} s | {r['cached_fraction']:.1%} |")
 print()
 print("KV", out["kv"])
+print()
+print("| Test | Thinking | n | Correct | Correct when not cut off | Median output tokens | Median reasoning | Cut off | No answer | Wall time |")
+print("|---|---|---|---|---|---|---|---|---|---|")
+for name, g in G.items():
+    if name == "mmlupro_gain":
+        continue
+    t, mode = name.split("_")
+    print(f"| {t} | {'on' if mode == 'think' else 'off'} | {g['n']} | {g['accuracy']:.1%} | {g['accuracy_excl_cutoff']:.1%} | "
+          f"{g['completion_p50']:,.0f} | {g['reasoning_p50']:,.0f} | {g['finish_length']} | {g['no_answer']} | "
+          f"{(g['wall_s_total'] or 0)/60:.0f} min |")
+    if "pass_at_4" in g:
+        print(f"  {name}: problems {g['problems']}, all 4 right {g['all_samples_right']}, pass@4 {g['pass_at_4']:.1%}, cut-off problems {g['cutoff_problems']}")
+if "mmlupro_gain" in G:
+    m = G["mmlupro_gain"]
+    print()
+    print("| Category | n | Thinking on | Thinking off | Gain (points) |")
+    print("|---|---|---|---|---|")
+    on, offc = G["mmlupro_think"]["by_category"], G["mmlupro_nothink"]["by_category"]
+    for c in sorted(m["by_category"], key=lambda c: -m["by_category"][c]):
+        print(f"| {c} | {on[c]['n']} | {on[c]['accuracy']:.1%} | {offc[c]['accuracy']:.1%} | {100*m['by_category'][c]:+.1f} |")
+    print(f"STEM (math, physics, chemistry, engineering; n={m['stem_n']}): {m['stem_on']:.1%} vs {m['stem_off']:.1%}, gain {100*m['stem_gain']:+.1f}; "
+          f"rest (n={m['other_n']}): {m['other_on']:.1%} vs {m['other_off']:.1%}, gain {100*m['other_gain']:+.1f}")
