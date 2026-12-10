@@ -196,3 +196,14 @@ and 16 sessions, 15-minute runs measured from minute 3, prefix cache on.
   turns per minute at 16 sessions are no higher than at 8.
 
 **Budget:** phase A ~1.5 h, B ~1 h, C ~3 h, D ~1 h, F ~1.5 h: about 8 hours of the p5.48xlarge.
+
+## Amendment 2 (2026-12-10, before phase D runs): reasoning switch
+
+The open chat template has no reasoning-effort setting, so E10 is answered by reading it: no effort setting
+is exposed. It does have `enable_thinking`: when false, the template closes the reasoning block before the
+model writes (`<ctrl2>` right after the assistant header). The model card says Ergo "always reasons". Test:
+the first 200 GSM8K questions with `chat_template_kwargs: {"enable_thinking": false}`, against the same 200
+from the full phase C run.
+
+- **E16:** with thinking off, the model writes no reasoning (median reasoning tokens 0), its median output
+  is at least 5x shorter, and its accuracy on those 200 questions is at least 5 points lower.
