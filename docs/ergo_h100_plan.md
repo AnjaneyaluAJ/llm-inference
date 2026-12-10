@@ -239,3 +239,39 @@ unchanged, with the model card's sampling (temperature 1.0, top_p 0.99). Script:
 - **G8:** GPQA Diamond avg@4 with thinking: 65-82%.
 
 **Budget:** about 2.5 hours of the p5.48xlarge.
+
+## Amendment 4 (2026-12-11, after phase G, before any model run of it): reproduce Terminal-Bench 4.1
+
+No published AIME, MMLU-Pro or GPQA score exists for Ergo to check phase G against (Amazon's model card,
+Artificial Analysis and Vals AI report none; aggregator pages contradict each other). Of the Artificial
+Analysis Intelligence Index v5.0.2 (Ergo: 38), 60% of the weight is private held-out sets, so the index
+cannot be reproduced. Its Terminal-Bench 4.1 component is public: Artificial Analysis reports Ergo at
+**49.0%** (66 tasks, 3 repeats, mini-swe-agent, at most 500 steps, temperature 0.6 for reasoning models,
+maximum output allowed). Amazon's card gives 46.2 and Vals AI 42.9 on Terminal-Bench 4.0. Phase H runs
+4.1 once, on the step 4g server unchanged, to see whether self-hosted MXFP4 on H100 reproduces it.
+
+- **Tasks:** `terminal-bench/terminal-bench@4.1.0` from the Harbor hub (66 tasks), Harbor 0.28.0
+  (PyPI, in `/data/tbenv`), local Docker. The oracle solutions passed 2 of 2 tasks as a harness check
+  (no model involved).
+- **Agent:** Harbor's `mini-swe-agent` adapter, mini-swe-agent defaults except: step limit 500,
+  temperature 0.6 (Artificial Analysis's settings), no output-token cap beyond the server's 131,072-token
+  context. Model reached at `http://172.17.0.1:8000/v1` from the task containers.
+- **One pass**, 4 trials at a time (the 139k-token KV cache holds about four long agent contexts).
+  Task timeouts as the tasks set them (8 h agent timeout each).
+- **3 tasks need an H100 of their own** (fp8-rmsnorm-gemm, jax-speedrun-gpu, math-eval-grader). All 8 GPUs
+  serve the model, so they are not run. The headline score counts them as failures (of 66); a second score
+  is over the 63 that run.
+- **Before the run:** one smoke trial to check the agent reaches the model. If it fails for a harness
+  reason (not the model's work), the fix is recorded and the trial isn't scored.
+- **Budget:** 24 hours. Trials still running at 24 h are stopped and counted as failures, reported apart.
+- Every trial's trajectory, verifier output and the server's metrics before and after are kept.
+
+### Predictions for phase H (written before any model run)
+
+- **H1:** score over all 66 tasks (GPU tasks as failures): 30-50%.
+- **H2:** score over the 63 runnable tasks within 12 points of Artificial Analysis's 49.0 (37-61%).
+- **H3:** at least 10% of trials end because the conversation exceeds the 131,072-token context.
+- **H4:** median agent time per trial at least 30 minutes (Artificial Analysis: 6.9 minutes per index task
+  at 339 tokens/s on Amazon's API).
+- **H5:** the 63 tasks finish within 24 hours at 4 trials at a time.
+- **H6:** vLLM preempts requests for lack of KV cache at least once during the run.
