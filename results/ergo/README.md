@@ -4,6 +4,7 @@ Plan and predictions, written before the runs: [docs/ergo_h100_plan.md](../../do
 The original plan was committed 2026-12-10 08:27:22 UTC, and the first GPU sample of the fit tests was taken at 08:27:44.
 Amendment 1 (no Bedrock, phases A-F, predictions E1-E15) was committed at 09:13:24, and phase A started at 09:14:22.
 Amendment 2 (E16) was committed at 09:15:30, and phase D started at 10:06.
+Amendment 3 (phase G, predictions G1-G8) was committed at 16:01:16, and phase G started at 16:01:42.
 Every number below comes from the raw files in this folder through `python bench/ergo_analyze.py results/ergo`
 ([summary.json](summary.json)). The charts come from `python bench/charts_ergo.py results/ergo results/ergo/charts`.
 The scripts that ran on the machine are in [scripts/](scripts/).
@@ -118,6 +119,62 @@ Loading the draft model added about 3 GiB per GPU before the KV cache was alloca
   - The client counts those turns as failed, so they're not in the turns/min column. The column next to it includes them.
   - The 150-token cap comes from the Step 4 workload, which was written for a model that doesn't reason. It's a limitation of this test, not of the engine.
 
+## 5. Hard reasoning, thinking on and off (phase G)
+
+- **Tests:**
+  - AIME 2025: 30 problems, each asked 4 times, answer in `\boxed{}`, up to 32,768 output tokens, 8 streams.
+  - MMLU-Pro: 1,000 questions drawn with seed 0 from the 12,032-question test set, 10 options, up to 16,384 output tokens, 32 streams.
+  - GPQA Diamond: not run. The dataset is gated and no Hugging Face token was available (G8 not tested).
+- **Thinking off:** the chat template's `enable_thinking: false` switch (amendment 2).
+- **Scoring:** the parsers fixed in amendment 3. A response that hits the token cap, or that the parser can't read, counts as wrong.
+
+![Thinking on vs off](charts/05_reasoning.png)
+
+| Test | Thinking | n | Correct | Correct when not cut off | Median output tokens | Median reasoning | Cut off | No answer | Wall time |
+|---|---|---|---|---|---|---|---|---|---|
+| AIME 2025 | on | 120 | **90.8%** | 100.0% | 7,270 | 6,930 | 11 | 11 | 57 min |
+| AIME 2025 | off | 120 | 44.2% | 45.3% | 506 | 0 | 3 | 9 | 18 min |
+| MMLU-Pro | on | 1,000 | **86.1%** | 89.7% | 650 | 530 | 40 | 40 | 48 min |
+| MMLU-Pro | off | 1,000 | 79.0% | 79.4% | 112 | 0 | 11 | 26 | 13 min |
+
+- **AIME with thinking: every finished answer was right.**
+  - 109 of 109 responses that ended on their own had the right answer. All 11 wrong ones hit the 32k cap, after 10-12 minutes each.
+  - The cut-offs came from 4 problems (9, 14, 15 and 28). 26 of the 30 problems were right on all 4 samples, and pass@4 was 93.3%.
+  - So 32k tokens is too small a budget for this model on the hardest problems. A larger cap would likely score higher, but that wasn't tested.
+- **AIME without thinking:** 44.2%, with only 6 problems right on all 4 samples, but pass@4 was 90.0%. The model often finds the answer without reasoning. It just doesn't do so reliably.
+- **MMLU-Pro:** thinking adds 7.1 points.
+  - On the same 1,000 questions, 106 were right only with thinking and 35 only without it.
+  - With thinking, 40 responses (4%) hit the 16k cap. 14 of those were engineering questions.
+  - Without thinking, 15 responses that finished had no answer in the format the parser expects ("The answer is (X)"). For example, one ended "**(H)** is the best answer" and another said none of the options was correct.
+    - Taking the last "(X)" in the response as the answer, which is looser than the plan's parser, gives 80.1% instead of 79.0%.
+    - That's a secondary number only. The table uses the plan's parser.
+- **Cost of thinking:** about 6x more output tokens on MMLU-Pro (650 vs 112 median) and about 14x on AIME (7,270 vs 506). At the $55.04/h on-demand rate, the 1,000 MMLU-Pro questions took 48 minutes (~$44) with thinking and 13 minutes (~$12) without.
+
+MMLU-Pro by category (per-category counts are small: each one's margin of error is roughly ±7-15 points):
+
+| Category | n | Thinking on | Thinking off | Gain (points) |
+|---|---|---|---|---|
+| other | 63 | 84.1% | 68.3% | +15.9 |
+| business | 57 | 94.7% | 78.9% | +15.8 |
+| computer science | 34 | 100.0% | 85.3% | +14.7 |
+| chemistry | 100 | 86.0% | 74.0% | +12.0 |
+| history | 35 | 85.7% | 74.3% | +11.4 |
+| philosophy | 53 | 86.8% | 77.4% | +9.4 |
+| math | 125 | 91.2% | 82.4% | +8.8 |
+| psychology | 70 | 91.4% | 87.1% | +4.3 |
+| economics | 71 | 87.3% | 83.1% | +4.2 |
+| engineering | 73 | 76.7% | 72.6% | +4.1 |
+| health | 56 | 89.3% | 85.7% | +3.6 |
+| biology | 59 | 86.4% | 83.1% | +3.4 |
+| law | 86 | 68.6% | 66.3% | +2.3 |
+| physics | 118 | 86.4% | 86.4% | +0.0 |
+
+- **STEM vs the rest (G7):**
+  - Math, physics, chemistry and engineering (416 questions) gain 6.2 points: 86.1% vs 79.8%.
+  - The other ten categories (584 questions) gain 7.7: 86.1% vs 78.4%.
+  - Thinking didn't help the quantitative categories more. Physics gained nothing, and engineering lost the most answers to the 16k cap.
+- **Amazon's warning holds in part:** the model card says to "expect lower relative scores on general knowledge and scientific reasoning". Law (68.6%) and engineering (76.7%) are the weakest categories. Physics and chemistry are at the overall average.
+
 ## Predictions
 
 Original plan (Bedrock predictions 5 and 9-13 were not tested, see amendment 1):
@@ -154,12 +211,26 @@ Amendments 1 and 2:
 | E15 | Turns/min at 16 sessions no higher than at 8 | 27.7 vs 63.6 | held |
 | E16 | Thinking off: 0 reasoning tokens, at least 5x shorter output, at least 5 points lower accuracy | 0 reasoning tokens, 3.6x shorter, 4.0 points lower | **missed** on the length and accuracy thresholds |
 
+Amendment 3 (phase G):
+
+| # | Prediction | Result | |
+|---|---|---|---|
+| G1 | AIME 2025 with thinking: 60-90% | 90.8% | **missed** (above the range) |
+| G2 | AIME without thinking at least 25 points lower | 44.2%, 46.7 points lower | held |
+| G3 | AIME median reasoning at least 2,250 tokens | 6,930 | held |
+| G4 | At most 5% of AIME responses with thinking cut off at 32k | 9.2% (11 of 120) | **missed** |
+| G5 | MMLU-Pro with thinking: 75-88% | 86.1% | held |
+| G6 | MMLU-Pro without thinking 3-12 points lower | 7.1 points lower | held |
+| G7 | Math, physics, chemistry and engineering gain at least 2x as much from thinking as the rest | 6.2 vs 7.7 points (0.8x) | **missed** |
+| G8 | GPQA Diamond with thinking: 65-82% | not run (gated dataset, no token) | not tested |
+
 ## Deviations from the plan
 
 - **Phase B** has no baseline runs. The draft model never started, so there was no speed-up to measure, and the 1- and 8-stream GSM8K runs without it weren't needed.
 - **Phase E:** the spot price actually paid isn't recorded. The local AWS credentials had expired and the instance has no IAM role, so the spot price history couldn't be read. Costs use the public prices listed in section 2.
 - **Phase F:** the turns where all output went into reasoning are reported separately (section 4). The 150-token reply cap was kept so the workload matches Steps 4a-4c.
 - **Needle prompt sizes:** the nominal 32k, 64k and 120k lengths measured 33k, 66k and 124k tokens with the tokenizer.
+- **Phase G:** GPQA Diamond wasn't run, because the dataset is gated and no Hugging Face token was available. The lenient MMLU-Pro re-parse and the per-question paired counts weren't in the plan and are reported as secondary.
 - **Amazon's other claims:** the agentic coding and tool-use claims, and context beyond 128k, weren't tested.
 
 ## Limits
@@ -168,3 +239,5 @@ Amendments 1 and 2:
 - One run per cell. Speed comes from random-token prompts.
 - GSM8K and HumanEval are small, old sets.
 - Each GSM8K question was asked once with thinking on and once with it off, so E16's accuracy gap is within noise.
+- Phase G: MMLU-Pro is a 1,000-question sample (about ±2 points on the overall score), and each question was asked once. AIME has 30 problems, so one problem is worth 3.3 points.
+- Phase G: sampling at temperature 1.0 with fixed output caps (32k for AIME, 16k for MMLU-Pro). Higher caps would recover some of the cut-off answers.

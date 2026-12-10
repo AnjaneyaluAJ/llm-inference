@@ -15,7 +15,7 @@ here, and a prediction written down before the measurements.
 | 4b | Past the cache limit: an engine cap on running requests vs a gateway that limits active conversations | 1x L40S (g6e.8xlarge) | [done](results/step4b/README.md) |
 | 4c | Past the cache limit: CPU KV offload vs the gateway (Qwen3-32B INT4) | 1x L40S (g6e.8xlarge) | [done](results/step4c/README.md) |
 | 4 | Agent traffic on 8 GPUs: prefix caching and routing across replicas | 8x L40S (g6e.48xlarge) | planned, waiting for capacity |
-| 5 | Amazon Ergo-1.0 (1.1T MoE, MXFP4) on one machine: does it fit, speed, cost vs Bedrock's prices, answers, Amazon's claims | 8x H100 (p5.48xlarge) | [done](results/ergo/README.md) |
+| 5 | Amazon Ergo-1.0 (1.1T MoE, MXFP4) on one machine: does it fit, speed, cost vs Bedrock's prices, answers, hard reasoning with thinking on and off (AIME 2025, MMLU-Pro), Amazon's claims | 8x H100 (p5.48xlarge) | [done](results/ergo/README.md) |
 
 Plans with the predictions, written before each run: [step 1](docs/step1_engines_plan.md),
 [step 2](docs/step2_parallel_plan.md), [step 3](docs/step3_quant_plan.md),

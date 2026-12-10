@@ -119,4 +119,24 @@ ax2.set_title("Prompt tokens from cache\n(and median first token)", fontsize=18,
 style(ax2, 16); ax2.grid(axis="x", visible=False)
 fig.text(0.07, 0.095, "16 sessions x ~11k tokens is more than the 139k-token KV cache.", fontsize=15, color=INK2)
 fig.savefig(OUT / "04_agents.png", facecolor=SURFACE); plt.close(fig)
+# 5. hard reasoning, thinking on vs off (phase G)
+G = S.get("phaseG", {})
+if "mmlupro_nothink" in G:
+    fig = figure("Thinking doubles AIME, adds 7 on MMLU-Pro", "Share of answers correct, thinking on vs off (phase G)")
+    ax = fig.add_axes([0.1, 0.2, 0.82, 0.53])
+    tests = [("AIME 2025\n30 problems x 4", "aime"), ("MMLU-Pro\n1,000 questions", "mmlupro")]
+    w = 0.36
+    for k, (mode, c, lab) in enumerate([("think", BLUE, "Thinking on"), ("nothink", ORANGE, "Thinking off")]):
+        vals = [G[f"{t}_{mode}"]["accuracy"] * 100 for _, t in tests]
+        bs = ax.bar([i + (k - 0.5) * w for i in range(2)], vals, w, color=c, label=lab)
+        for b in bs:
+            ax.text(b.get_x() + b.get_width() / 2, b.get_height() + 1.5, f"{b.get_height():.1f}%", ha="center", fontsize=18)
+    ax.set_xticks(range(2)); ax.set_xticklabels([n for n, _ in tests]); ax.set_ylim(0, 105)
+    ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:.0f}%"))
+    style(ax, 17); ax.grid(axis="x", visible=False)
+    ax.legend(fontsize=16, frameon=False, loc="upper right", bbox_to_anchor=(1, 1.08), ncol=2)
+    a = G["aime_think"]
+    fig.text(0.07, 0.12, f"AIME with thinking: every answer that finished was right; all {a['finish_length']} misses hit the 32k-token cap.",
+             fontsize=15, color=INK2)
+    fig.savefig(OUT / "05_reasoning.png", facecolor=SURFACE); plt.close(fig)
 print("ok")
