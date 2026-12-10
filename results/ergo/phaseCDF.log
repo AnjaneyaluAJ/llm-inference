@@ -1,0 +1,40 @@
+[09:46:41] /data/venv/bin/python bench/ergo_eval.py gsm8k --n 2 --out /tmp/sanity_gsm.jsonl
+{"task": "gsm8k", "n": 2, "errors": 0, "accuracy": 1.0, "wall_s": 4.14655876159668, "finish_length": 0, "completion_tokens_p50": 238.0, "reasoning_tokens_p50": 189.5, "chat_kwargs": null}
+[09:46:45] rc=0
+[09:46:45] /data/venv/bin/python bench/ergo_eval.py humaneval --n 1 --samples 1 --out /tmp/sanity_he.jsonl
+{"task": "humaneval", "n": 1, "errors": 0, "accuracy": 1.0, "wall_s": 5.482589244842529, "finish_length": 0, "completion_tokens_p50": 399, "reasoning_tokens_p50": 207, "chat_kwargs": null}
+[09:46:51] rc=0
+[09:46:52] /data/venv/bin/python bench/ergo_eval.py gsm8k --out /data/results/ergo/phaseC/gsm8k.jsonl
+{"task": "gsm8k", "n": 1319, "errors": 0, "accuracy": 0.9719484457922669, "wall_s": 542.3520019054413, "finish_length": 0, "completion_tokens_p50": 306, "reasoning_tokens_p50": 225, "chat_kwargs": null}
+[09:55:54] rc=0
+[09:55:54] /data/venv/bin/python bench/ergo_eval.py humaneval --samples 3 --out /data/results/ergo/phaseC/humaneval.jsonl
+{"task": "humaneval", "n": 492, "errors": 0, "accuracy": 0.9817073170731707, "wall_s": 612.1639561653137, "finish_length": 0, "completion_tokens_p50": 579.5, "reasoning_tokens_p50": 410.5, "chat_kwargs": null}
+[10:06:15] rc=0
+[10:06:15] /data/venv/bin/python bench/ergo_eval.py gsm8k --n 200 --chat-kwargs {"enable_thinking": false} --out /data/results/ergo/phaseD/gsm8k_nothink.jsonl
+{"task": "gsm8k", "n": 200, "errors": 0, "accuracy": 0.935, "wall_s": 32.76967215538025, "finish_length": 0, "completion_tokens_p50": 82.5, "reasoning_tokens_p50": 0.0, "chat_kwargs": "{\"enable_thinking\": false}"}
+[10:06:48] rc=0
+[10:06:48] /data/venv/bin/python bench/ergo_eval.py needle --n 10 --len 32000 --seed 32000 --concurrency 1 --out /data/results/ergo/phaseD/needle_32000.jsonl
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+{"task": "needle", "n": 10, "errors": 0, "accuracy": 1.0, "wall_s": 103.02251315116882, "finish_length": 0, "completion_tokens_p50": 121.0, "reasoning_tokens_p50": 111.0, "chat_kwargs": null}
+[10:08:34] rc=0
+[10:08:34] /data/venv/bin/python bench/ergo_eval.py needle --n 10 --len 64000 --seed 64000 --concurrency 1 --out /data/results/ergo/phaseD/needle_64000.jsonl
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+{"task": "needle", "n": 10, "errors": 0, "accuracy": 1.0, "wall_s": 188.870614528656, "finish_length": 0, "completion_tokens_p50": 122.0, "reasoning_tokens_p50": 112.0, "chat_kwargs": null}
+[10:11:46] rc=0
+[10:11:46] /data/venv/bin/python bench/ergo_eval.py needle --n 10 --len 120000 --seed 120000 --concurrency 1 --out /data/results/ergo/phaseD/needle_120000.jsonl
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+{"task": "needle", "n": 10, "errors": 0, "accuracy": 1.0, "wall_s": 333.03461742401123, "finish_length": 0, "completion_tokens_p50": 144.0, "reasoning_tokens_p50": 134.0, "chat_kwargs": null}
+[10:17:23] rc=0
+[10:17:23] /data/venv/bin/python bench/agentload.py --replicas http://localhost:8000 --model Amazon-FMR/Ergo --tokenizer Amazon-FMR/Ergo --sessions 4 --routing sticky --duration 900 --warmup 180 --seed 504 --out /data/results/ergo/phaseF/s4
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+{"turns_per_min": 41.583333333333336, "goodput_turns_per_min_ttft_2s": 38.166666666666664, "ttft_ms": {"50": 608.8, "90": 1575.2, "99": 3319.5}, "mean_prompt_tokens": 10909.255020080322, "client_cached_fraction": null, "turns_err": 44, "censored_at_end": 0, "echoed_prompt_turns": 0, "admit_wait_s": {"50": null, "90": null, "99": null}}
+[10:32:29] rc=0
+[10:32:29] /data/venv/bin/python bench/agentload.py --replicas http://localhost:8000 --model Amazon-FMR/Ergo --tokenizer Amazon-FMR/Ergo --sessions 8 --routing sticky --duration 900 --warmup 180 --seed 508 --out /data/results/ergo/phaseF/s8
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+{"turns_per_min": 63.583333333333336, "goodput_turns_per_min_ttft_2s": 56.25, "ttft_ms": {"50": 759.3, "90": 2103.2, "99": 4792.4}, "mean_prompt_tokens": 10659.753604193971, "client_cached_fraction": null, "turns_err": 87, "censored_at_end": 0, "echoed_prompt_turns": 0, "admit_wait_s": {"50": null, "90": null, "99": null}}
+[10:47:36] rc=0
+[10:47:36] /data/venv/bin/python bench/agentload.py --replicas http://localhost:8000 --model Amazon-FMR/Ergo --tokenizer Amazon-FMR/Ergo --sessions 16 --routing sticky --duration 900 --warmup 180 --seed 516 --out /data/results/ergo/phaseF/s16
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+{"turns_per_min": 27.666666666666668, "goodput_turns_per_min_ttft_2s": 0.0, "ttft_ms": {"50": 11729.8, "90": 19808.9, "99": 26673.9}, "mean_prompt_tokens": 11034.619335347432, "client_cached_fraction": null, "turns_err": 38, "censored_at_end": 0, "echoed_prompt_turns": 0, "admit_wait_s": {"50": null, "90": null, "99": null}}
+[11:03:00] rc=0
+PHASE_CDF_DONE

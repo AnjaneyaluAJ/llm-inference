@@ -1,0 +1,48 @@
+
+==========
+== CUDA ==
+==========
+
+CUDA Version 13.0.3
+
+Container image Copyright (c) 2016-2023, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+
+This container image and its contents are governed by the NVIDIA Deep Learning Container License.
+By pulling and using the container, you accept the terms and conditions of this license:
+https://developer.nvidia.com/ngc/nvidia-deep-learning-container-license
+
+A copy of this license is made available in this container at /NGC-DL-CONTAINER-LICENSE for your convenience.
+
+/sgl-workspace/sglang/python/sglang/launch_server.py:56: UserWarning: 'python -m sglang.launch_server' is still supported, but 'sglang serve' is the recommended entrypoint.
+  Example: sglang serve --model-path <model> [options]
+  warnings.warn(
+[2026-12-10 11:21:12] muse_vr_plugin: sgl_compat engaged=False pid=1 layout=main reason=no component enabled
+[2026-12-10 11:21:13] muse_vr_plugin: warp_redux_volatile engaged=False pid=1 reason=the installed warp.cuh already carries the fix
+[2026-12-10 11:21:18] mxfp4 quantization is not fully optimized yet. The speed can be slower than non-quantized models.
+[2026-12-10 11:21:18] Hybrid SWA model detected. architectures=['ErgoForCausalLM']
+[2026-12-10 11:21:18] kill_process_tree called: parent_pid=1, include_parent=False, pid=1
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/sgl-workspace/sglang/python/sglang/launch_server.py", line 69, in <module>
+    run_server(server_args)
+  File "/sgl-workspace/sglang/python/sglang/launch_server.py", line 22, in run_server
+    server_args.resolve_once()
+  File "/sgl-workspace/sglang/python/sglang/srt/server_args.py", line 299, in resolve_once
+    run_resolution_pipeline(self)
+  File "/sgl-workspace/sglang/python/sglang/srt/arg_groups/pipeline.py", line 259, in run_resolution_pipeline
+    run_hook(handle_model_specific_adjustments, server_args)
+  File "/sgl-workspace/sglang/python/sglang/srt/arg_groups/resolution_hooks.py", line 150, in run_hook
+    step(server_args)
+  File "/sgl-workspace/sglang/python/sglang/srt/arg_groups/model_hook.py", line 239, in handle_model_specific_adjustments
+    model_overrides = collect_model_override_declarations(
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/python/sglang/srt/arg_groups/overrides.py", line 301, in collect_model_override_declarations
+    declared = _invoke_provider(fn, server_args, hf_config)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/python/sglang/srt/arg_groups/model_override_base.py", line 80, in _invoke_provider
+    declared = fn(server_args, hf_config)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/sgl-workspace/sglang/python/sglang/srt/arg_groups/model_overrides/ergo.py", line 142, in _ergo_overrides
+    raise ValueError("Ergo with --quantization mxfp4 requires a Blackwell GPU.")
+ValueError: Ergo with --quantization mxfp4 requires a Blackwell GPU.
