@@ -112,3 +112,87 @@ and the post reports what offload costs.
   agentic coding claims, which need Amazon's harnesses and held-out tasks and are not tested.
 - Spot capacity: the machine can be reclaimed; the weights are on local NVMe and would need to be downloaded
   again.
+
+---
+
+## Amendment 1 (2026-12-10, after phase 1, before phases 2-4): no Bedrock
+
+Bedrock cannot be used (account restriction). GPU time is available without a tight limit. Phases 2-4 above
+are replaced by the GPU-only phases below; Bedrock appears only through Amazon's published figures (400
+output tokens/s, $3.30 per million output tokens in the US), which are quoted, not measured. Predictions 5, 8
+(as written), 9-11 (as comparisons), 12 and 13 are dropped. Working title: "A 1.1T model on one machine:
+self-hosting Amazon Ergo on 8x H100".
+
+**Phase 1 result (already measured, recorded here before anything else runs):** steps 1-4 all failed with
+CUDA out of memory. Six further changes, none in the plan, made it start without CPU offload (step 4f:
+eager mode, 164,349 KV tokens, 7.5 output tokens/s for one stream; step 4g: CUDA graphs for batch sizes 1-32,
+139,036 KV tokens, 73 tokens/s). Step 4g is the configuration for everything below:
+`--kv-cache-memory 590558003 --kv-cache-dtype fp8 --max-num-batched-tokens 512 --max-num-seqs 32
+--compilation-config '{"cudagraph_capture_sizes": [1, 2, 4, 8, 16, 32]}' --kernel-config
+'{"enable_flashinfer_autotune": false, "moe_backend": "marlin"}' --max-model-len 131072`, plus the base flags.
+Scored so far: prediction 1 held; 2 held only with the unplanned changes; 3 held (about 34 KiB per token in
+FP8 across the machine); 6 held with CUDA graphs, missed by 5x in eager mode.
+
+### Phase A: speed (`bench/loadgen.py`, /v1/completions, random tokens, EOS ignored, as in Steps 1-3)
+
+- 1k tokens in, 1,024 out: concurrency 1, 8 and 32.
+- 32k tokens in, 1,024 out: concurrency 1, 2 and 4 (139k KV tokens hold at most four such requests).
+- Each cell runs at least 5 minutes after warm-up requests. Time to first token, output tokens/s per stream
+  and in total, GPU power.
+
+### Phase B: speculative decoding
+
+The recipe pairs Ergo with a 3.24B BF16 draft model (`Amazon-FMR/Ergo-dspark`, 8 speculative tokens). Start
+it on top of step 4g (shrinking the KV cache or `--max-model-len` if needed, recorded), then compare one and
+eight streams with and without it on real text: GSM8K questions through the chat API.
+
+### Phase C: answers (`bench/ergo_eval.py`, chat API, the model card's temperature 1.0 and top_p 0.99)
+
+- GSM8K, all 1,319 test questions, zero-shot, the final number taken from the answer after the reasoning,
+  `max_tokens` 16,384.
+- HumanEval, 164 problems x 3 samples, pass@1 averaged; code runs in a container with no network,
+  `max_tokens` 32,768.
+- Reasoning and answer tokens per response.
+
+### Phase D: Amazon's claims, on the self-hosted model
+
+- **Reasoning effort:** whether the chat template accepts an effort setting; if it does, 100 GSM8K questions
+  at the lowest and highest values.
+- **Long context:** a needle (a random 8-digit code in one sentence) in random text at 32k, 64k and 120k
+  tokens, 10 prompts each.
+- **SGLang on H100:** one start of `lmsysorg/sglang:ergo` with the MXFP4 checkpoint.
+
+### Phase E: cost
+
+Cost per million output tokens = the p5.48xlarge price per hour / output tokens per hour at each phase A and
+B cell, at the on-demand price and at the spot price paid, quoted against Bedrock's published $3.30.
+
+### Phase F: agent sessions (Part 4's workload, `bench/agentload.py`)
+
+The Step 4a-4c sessions (12 turns, 3k shared prefix, 1.5k tool results, 150 output tokens, 2 s pause) at 4, 8
+and 16 sessions, 15-minute runs measured from minute 3, prefix cache on.
+
+### Predictions for the amended phases (written before any of them runs)
+
+- **E1:** one stream, 1k in: 60-90 output tokens/s (informed by the 73 tokens/s smoke test above).
+- **E2:** 32 streams, 1k in: total output at least 5x one stream's.
+- **E3:** one 32k-token prompt: time to first token at most 30 s (prefill in 512-token chunks).
+- **E4:** four 32k-token streams: total output at least 2.5x one 32k stream's.
+- **E5:** the draft model does not fit beside step 4g's KV cache unchanged; it starts only with a smaller KV
+  cache or context.
+- **E6:** if it starts, one stream on GSM8K is at least 1.5x faster with it.
+- **E7:** GSM8K accuracy at least 92%.
+- **E8:** HumanEval pass@1 at least 85%.
+- **E9:** median reasoning tokens per GSM8K answer between 200 and 1,500.
+- **E10:** if an effort setting is accepted, the lowest and highest differ by less than 20% in median output
+  tokens ("fixed reasoning effort", model card).
+- **E11:** needles found 10/10 at 32k and 64k, at least 9/10 at 120k.
+- **E12:** SGLang does not start the MXFP4 checkpoint on H100 (prediction 4 above).
+- **E13:** at every load measured, the cost per million output tokens is above Bedrock's published $3.30 at
+  the on-demand price.
+- **E14:** prefix caching works with Ergo's mixed attention: at 4 sessions, at least 0.8 of prompt tokens are
+  cached.
+- **E15:** the cache limit is reached between 8 and 16 sessions (139k KV tokens, about 10 sessions of 13k):
+  turns per minute at 16 sessions are no higher than at 8.
+
+**Budget:** phase A ~1.5 h, B ~1 h, C ~3 h, D ~1 h, F ~1.5 h: about 8 hours of the p5.48xlarge.
