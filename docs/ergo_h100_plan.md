@@ -207,3 +207,35 @@ from the full phase C run.
 
 - **E16:** with thinking off, the model writes no reasoning (median reasoning tokens 0), its median output
   is at least 5x shorter, and its accuracy on those 200 questions is at least 5 points lower.
+
+## Amendment 3 (2026-12-10, after Part 5 was published, before any of these runs): harder accuracy tests
+
+GSM8K and HumanEval came out at 97-98%, too easy and too old to say much. Amazon's own published scores are
+agentic coding benchmarks (DeepSWE, Terminal-Bench) that need harnesses and many long sessions at once, which
+one 139k-token KV cache cannot run. The model card also says: "We focused this release on coding and agentic
+work, so expect lower relative scores on general knowledge and scientific reasoning benchmarks." This phase
+(G) tests reasoning and knowledge on harder, newer sets, with thinking on and off, on the step 4g server
+unchanged, with the model card's sampling (temperature 1.0, top_p 0.99). Script: `bench/ergo_eval.py`.
+
+- **AIME 2025** (`MathArena/aime_2025`, I and II, 30 problems), 4 samples each, `max_tokens` 32,768,
+  8 streams; scored on the integer in the last `\boxed{}`; avg@4. Thinking on, then off.
+- **MMLU-Pro** (`TIGER-Lab/MMLU-Pro` test), a fixed random 1,000 of 12,032 questions (pandas sample, seed 0),
+  10 options, zero-shot, `max_tokens` 16,384, 32 streams; scored on the letter after the last "answer is".
+  Thinking on, then off. Accuracy also per category.
+- **GPQA Diamond** (`Idavidrein/gpqa`, 198 questions), 4 samples each with the options shuffled per sample,
+  `max_tokens` 32,768, 16 streams, thinking on. Only if a Hugging Face login is provided (gated dataset).
+- Every request is kept; a response with no parsable answer counts as wrong and is reported.
+
+### Predictions for phase G (written before any of it runs)
+
+- **G1:** AIME 2025 avg@4 with thinking: 60-90%.
+- **G2:** AIME with thinking off: at least 25 points below thinking on.
+- **G3:** AIME median reasoning tokens with thinking: at least 10x GSM8K's 225 (at least 2,250).
+- **G4:** at most 5% of AIME responses with thinking are cut off at 32,768 tokens.
+- **G5:** MMLU-Pro with thinking: 75-88%.
+- **G6:** MMLU-Pro with thinking off: 3-12 points below thinking on.
+- **G7:** on MMLU-Pro, thinking helps the calculation-heavy categories (math, physics, chemistry, engineering)
+  at least twice as much, in points, as the rest combined.
+- **G8:** GPQA Diamond avg@4 with thinking: 65-82%.
+
+**Budget:** about 2.5 hours of the p5.48xlarge.
