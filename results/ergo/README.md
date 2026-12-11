@@ -5,6 +5,7 @@ The original plan was committed 2026-12-10 08:27:22 UTC, and the first GPU sampl
 Amendment 1 (no Bedrock, phases A-F, predictions E1-E15) was committed at 09:13:24, and phase A started at 09:14:22.
 Amendment 2 (E16) was committed at 09:15:30, and phase D started at 10:06.
 Amendment 3 (phase G, predictions G1-G8) was committed at 16:01:16, and phase G started at 16:01:42.
+Amendment 4 (phase H, predictions H1-H6) was committed at 19:04:52 (00:34:52 IST on 12-11), before the first model trial, and phase H started at 19:25:05.
 Every number below comes from the raw files in this folder through `python bench/ergo_analyze.py results/ergo`
 ([summary.json](summary.json)). The charts come from `python bench/charts_ergo.py results/ergo results/ergo/charts`.
 The scripts that ran on the machine are in [scripts/](scripts/).
@@ -175,6 +176,50 @@ MMLU-Pro by category (per-category counts are small: each one's margin of error 
   - Thinking didn't help the quantitative categories more. Physics gained nothing, and engineering lost the most answers to the 16k cap.
 - **Amazon's warning holds in part:** the model card says to "expect lower relative scores on general knowledge and scientific reasoning". Law (68.6%) and engineering (76.7%) are the weakest categories. Physics and chemistry are at the overall average.
 
+## 6. Terminal-Bench 4.1: trying to reproduce Artificial Analysis (phase H)
+
+No published AIME, MMLU-Pro or GPQA score exists for Ergo to compare phase G with. Of Artificial Analysis's
+Intelligence Index (Ergo: 38), 60% of the weight is private held-out sets, so the index can't be reproduced.
+Its Terminal-Bench 4.1 component is public: Artificial Analysis reports Ergo at **49.0%**. Amazon's model card gives 46.2 and Vals AI 42.9, both on Terminal-Bench 4.0.
+- **Sources** (read 2026-12-11; not measured here): [Artificial Analysis model page](https://artificialanalysis.ai/models/amazon-ergo) and [methodology](https://artificialanalysis.ai/methodology/intelligence-benchmarking), and [Vals AI](https://www.vals.ai/models/amazon_ergo-1.0).
+- **Aggregator figures:** some aggregator sites list Ergo MMLU-Pro and GPQA scores. They contradict each other, and neither Amazon nor these two evaluators publish them, so they aren't used here.
+
+- **Setup, as Artificial Analysis describes theirs:** Terminal-Bench 4.1.0 (66 tasks) from the Harbor hub, Harbor 0.28.0 with local Docker, mini-swe-agent with at most 500 steps and temperature 0.6, and no output cap beyond the server's 131,072-token context. The step 4g server was unchanged, with 4 tasks at a time.
+- **Not like theirs:**
+  - one pass, not three
+  - 3 tasks need an H100 of their own and weren't run, because all 8 GPUs serve the model
+  - Amazon's API serves a 1M-token context, against 131k here
+- **Stopped early (user decision):** after 13 hours, 30 tasks had finished, at 2.3 tasks per hour. Finishing all 63 would have taken about 27 hours. The run was stopped at 30 finished tasks. The 4 tasks still running were stopped and aren't scored.
+  - Tasks ran in alphabetical order, so the 30 are the tasks from "atrx" to "lake". They're not a random sample.
+- **Analysis:** `python bench/ergo_tb_analyze.py results/ergo/phaseH` reads the full Harbor job archive [phaseH/tb41_pass1.tar.gz](phaseH/tb41_pass1.tar.gz), which has every trajectory and verifier log, and writes [phaseH/summary.json](phaseH/summary.json).
+
+![Terminal-Bench](charts/06_terminal_bench.png)
+
+**Result: 3 of 30 passed (10.0%).** One of the 30 never started (a harness gap, below), so it's 3 of 29 (10.3%) where the model actually worked. Artificial Analysis's figure is 49.0%.
+
+| How the trial ended | Trials | Passed |
+|---|---|---|
+| Context full (the next prompt was over 131,072 tokens) | 19 | 1 |
+| Context nearly full (116k-131k tokens used, no room left for a complete reply; mini-swe-agent calls this a format error) | 7 | 1 |
+| The agent submitted | 3 | 1 |
+| Harness: the task needs a "skills" feature mini-swe-agent lacks | 1 | 0 |
+
+- **The context window decides the score here.**
+  - 26 of the 29 tasks the model worked on ended because the conversation filled the 131k-token window. That happened after a median of 37 steps.
+  - Two of the three passes (cargo-flight-dispatch and embedding-drift-monitor) had already finished the work when the window filled.
+- **Ergo fills the window with its own words.**
+  - The median task generated 78,532 output tokens, including reasoning. Most of each task's conversation was the model's own output.
+  - Artificial Analysis measured 141k output tokens per index task. That's more than this machine's whole context, so a run here can't produce that much output.
+  - mini-swe-agent keeps the whole conversation and never summarizes it, as Artificial Analysis runs it. So on this server a long task is cut off, where Amazon's 1M-token API lets it continue.
+- **Why it's slow: re-reading, not memory pauses.**
+  - The server read 87.0 million prompt tokens to write 2.48 million output tokens. Only 3.5% of prompt tokens came from the prefix cache.
+  - Four conversations of about 100k tokens don't fit in a 139k-token cache. So most steps re-read their whole conversation from scratch.
+  - vLLM paused requests for lack of cache space only 12 times.
+  - The median task took 94 minutes of agent time. Artificial Analysis gives 6.9 minutes per index task on Amazon's API.
+- **What this does and doesn't say:**
+  - This run doesn't measure Ergo's quality. It measures Ergo on a 131k-token, single-machine deployment.
+  - To test whether self-hosting matches Amazon's 49%, you'd need a server with a longer context. On H100 that means more memory for the KV cache, so more GPUs or a smaller model footprint.
+
 ## Predictions
 
 Original plan (Bedrock predictions 5 and 9-13 were not tested, see amendment 1):
@@ -224,6 +269,17 @@ Amendment 3 (phase G):
 | G7 | Math, physics, chemistry and engineering gain at least 2x as much from thinking as the rest | 6.2 vs 7.7 points (0.8x) | **missed** |
 | G8 | GPQA Diamond with thinking: 65-82% | not run (gated dataset, no token) | not tested |
 
+Amendment 4 (phase H, stopped after 30 of 63 tasks):
+
+| # | Prediction | Result | |
+|---|---|---|---|
+| H1 | Score over all 66 tasks (GPU tasks as failures): 30-50% | not computable for 66; 10.0% on the 30 scored | **missed** on the tasks that ran |
+| H2 | Score on runnable tasks within 12 points of Artificial Analysis's 49.0 | 10.3% of the 29 the model worked on, 38.7 points below | **missed** |
+| H3 | At least 10% of trials end because the conversation exceeds 131,072 tokens | 19 of 29 over the limit (66%), 26 of 29 (90%) counting those cut off just short of it | held |
+| H4 | Median agent time per trial at least 30 minutes | 94 minutes | held |
+| H5 | The 63 tasks finish within 24 hours | stopped at 30 after 13 h; at 2.3 tasks/h, 63 would take about 27 h | not tested (would have missed) |
+| H6 | vLLM preempts requests for lack of KV cache at least once | 12 preemptions | held (the real cost was re-reading prompts: 3.5% cache hits) |
+
 ## Deviations from the plan
 
 - **Phase B** has no baseline runs. The draft model never started, so there was no speed-up to measure, and the 1- and 8-stream GSM8K runs without it weren't needed.
@@ -231,6 +287,10 @@ Amendment 3 (phase G):
 - **Phase F:** the turns where all output went into reasoning are reported separately (section 4). The 150-token reply cap was kept so the workload matches Steps 4a-4c.
 - **Needle prompt sizes:** the nominal 32k, 64k and 120k lengths measured 33k, 66k and 124k tokens with the tokenizer.
 - **Phase G:** GPQA Diamond wasn't run, because the dataset is gated and no Hugging Face token was available. The lenient MMLU-Pro re-parse and the per-question paired counts weren't in the plan and are reported as secondary.
+- **Phase H:**
+  - The run was stopped after 30 of 63 tasks had finished. That was the user's decision, about 7 hours in at 15 tasks, after the context limit was seen to dominate. The 4 trials stopped mid-run aren't scored.
+  - The 3 GPU tasks weren't run.
+  - The task "cumulative-layout-shift" needs a feature mini-swe-agent doesn't have. It counts as a failure in the 30 and is excluded from the 29.
 - **Amazon's other claims:** the agentic coding and tool-use claims, and context beyond 128k, weren't tested.
 
 ## Limits
@@ -240,4 +300,6 @@ Amendment 3 (phase G):
 - GSM8K and HumanEval are small, old sets.
 - Each GSM8K question was asked once with thinking on and once with it off, so E16's accuracy gap is within noise.
 - Phase G: MMLU-Pro is a 1,000-question sample (about ±2 points on the overall score), and each question was asked once. AIME has 30 problems, so one problem is worth 3.3 points.
+- Phase H: one pass of the first 30 tasks in alphabetical order, so roughly ±11 points at 95% confidence, and not a random sample of the 66.
+- Phase H: the agent ran with Artificial Analysis's settings. A context-managing agent, one that summarizes or trims history, would likely do much better on this server. That wasn't tested.
 - Phase G: sampling at temperature 1.0 with fixed output caps (32k for AIME, 16k for MMLU-Pro). Higher caps would recover some of the cut-off answers.

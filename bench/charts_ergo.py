@@ -139,4 +139,25 @@ if "mmlupro_nothink" in G:
     fig.text(0.07, 0.12, f"AIME with thinking: every answer that finished was right; all {a['finish_length']} misses hit the 32k-token cap.",
              fontsize=15, color=INK2)
     fig.savefig(OUT / "05_reasoning.png", facecolor=SURFACE); plt.close(fig)
+# 6. Terminal-Bench (phase H)
+HP = D / "phaseH/summary.json"
+if HP.exists():
+    H = json.load(open(HP))
+    fig = figure("Terminal-Bench: 10% here, 49% on Amazon's API", "Share of tasks passed, Ergo with mini-swe-agent")
+    ax = fig.add_axes([0.3, 0.3, 0.62, 0.42])
+    bars = [("Artificial Analysis\nTB 4.1, Amazon's API", 49.0, GREY), ("Amazon's model card\nTB 4.0", 46.2, GREY),
+            ("Vals AI\nTB 4.0, Bedrock", 42.9, GREY),
+            (f"This run, 8x H100\nTB 4.1, first {H['scored_trials']} tasks", H["pass_rate_scored"] * 100, RUST)]
+    ys = list(range(len(bars)))[::-1]
+    for y, (lab, v, c) in zip(ys, bars):
+        ax.barh(y, v, color=c, height=0.6)
+        ax.text(v + 1, y, f"{v:.1f}%", va="center", fontsize=18)
+    ax.set_yticks(ys); ax.set_yticklabels([b[0] for b in bars]); ax.set_xlim(0, 60)
+    ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:.0f}%"))
+    style(ax, 16); ax.grid(axis="y", visible=False)
+    n_ctx = H["outcomes"].get("context full (prompt over 131,072)", 0) + H["outcomes"].get("context nearly full (no room left to answer)", 0)
+    fig.text(0.07, 0.2, f"{n_ctx} of the {H['trials_where_model_ran']} tasks the model worked on ended because the conversation filled", fontsize=15, color=INK2)
+    fig.text(0.07, 0.17, "the 131k-token context this machine can hold. Amazon serves Ergo with 1M tokens.", fontsize=15, color=INK2)
+    fig.text(0.07, 0.125, "Published scores are other people's runs, not measured here.", fontsize=13, color=MUTED)
+    fig.savefig(OUT / "06_terminal_bench.png", facecolor=SURFACE); plt.close(fig)
 print("ok")
